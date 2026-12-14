@@ -18,6 +18,7 @@
 | 0.3.2 | Native build workflow for four desktop targets, Windows hardware tester prerelease, native binary format checks |
 | 0.3.3 | Read-only Firmware Centre, pinned fwupd reference, repair native compilation import and retry packaging |
 | 0.3.4 | DK Arsenal discovery contract, native capability manifest, offline fwupd diagnostics importer |
+| 0.3.5 | Correct Windows packaging test host mismatch; retain Unix assembly verification and add Windows archive tests |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |

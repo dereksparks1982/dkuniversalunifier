@@ -1,4 +1,6 @@
 import tempfile
+import os
+from windows_test_zip import package as package_windows
 import struct
 import unittest
 from pathlib import Path
@@ -34,6 +36,7 @@ class UniversalTests(unittest.TestCase):
         write_manifest(stage,target,version,commit)
         return stage
 
+    @unittest.skipIf(os.name == "nt", "Universal assembly fixtures require POSIX executable modes; run on Unix assembly host")
     def test_missing_platform_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)
@@ -41,6 +44,7 @@ class UniversalTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"incomplete"):
                 assemble([s],p/"out")
 
+    @unittest.skipIf(os.name == "nt", "Universal assembly fixtures require POSIX executable modes; run on Unix assembly host")
     def test_mixed_commit_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)
@@ -48,12 +52,32 @@ class UniversalTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"same version and Git commit"):
                 assemble(stages,p/"out")
 
+    @unittest.skipIf(os.name == "nt", "Universal assembly fixtures require POSIX executable modes; run on Unix assembly host")
     def test_modified_file_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             s=self.make_stage(Path(d),"linux-x86_64")
             (s/engine("linux-x86_64")).write_bytes(b"modified")
             with self.assertRaisesRegex(ValueError,"changed"):
                 validate_stage(s)
+
+    def test_native_windows_stage_and_test_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            stage=self.make_stage(root,"windows-x86_64",version="0.3.5")
+            self.assertEqual(validate_stage(stage)["target"],"windows-x86_64")
+            archive=package_windows(stage,root/"out")
+            with zipfile.ZipFile(archive) as z:
+                self.assertIsNone(z.testzip())
+                self.assertIn("DKUniversalUnifier.exe",z.namelist())
+                self.assertIn("dkunifier.exe",z.namelist())
+            self.assertTrue(archive.with_suffix(".zip.sha256").is_file())
+
+    def test_windows_stage_tampering(self):
+        with tempfile.TemporaryDirectory() as d:
+            stage=self.make_stage(Path(d),"windows-x86_64")
+            (stage/engine("windows-x86_64")).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"changed"):
+                validate_stage(stage)
 
     def test_placeholder_rejected(self):
         with tempfile.TemporaryDirectory() as d:
@@ -62,6 +86,7 @@ class UniversalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 write_manifest(s,"windows-x86_64","0.3.2","a"*40)
 
+    @unittest.skipIf(os.name == "nt", "Universal assembly fixtures require POSIX executable modes; run on Unix assembly host")
     def test_wrong_architecture_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             s=self.make_stage(Path(d),"macos-arm64")
@@ -69,6 +94,7 @@ class UniversalTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Mach-O"):
                 write_manifest(s,"macos-arm64","0.3.2","a"*40)
 
+    @unittest.skipIf(os.name == "nt", "Universal assembly fixtures require POSIX executable modes; run on Unix assembly host")
     def test_complete_matrix(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)

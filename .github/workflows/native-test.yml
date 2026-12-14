@@ -1,5 +1,5 @@
 name: Native tester packages
-# v0.3.4: build native stages with Arsenal discovery manifest
+# v0.3.5: retry with host-appropriate packaging tests
 on:
   workflow_dispatch:
   push:
