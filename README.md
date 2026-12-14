@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.2.9** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.3.0** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Media Window Toolbox will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -14,6 +14,8 @@ Native receiver status reads real pairing counts, stored slot metadata and optio
 Pairing now corroborates the receiver event with a persistent count change when available. Unpairing requires a complete preflight and count verification; hardware acceptance pending. See [mobile SDK architecture](docs/MOBILE-SDK.md) for Android-first independent distribution.
 
 Advanced mode can optionally monitor receiver USB connections while the page is open. A changed or unreadable connection snapshot disables removal until refreshed. No background service, device opening or pairing writes from the monitor.
+
+Stored device serials are now read from extended pairing records. A strictly guarded experimental CLI removal path is available for hardware validation only; standard GUI removal still requires an online device. Linux portable bundles include an original SVG icon and explicit per-user menu registration helper (Python build/runtime tool needed for this helper; optional, not required to launch).
 
 ## Developer entry points
 - `cargo run -p dk-unifier-cli -- usb-presence` — enumerate receiver HID nodes without opening them; local node identities are not included in health exports.

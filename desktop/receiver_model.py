@@ -106,6 +106,8 @@ def device_details(device):
         lines.append("Unit ID: " + "".join("%02X" % b for b in unit))
     if model.get("serial_number"):
         lines.append("Serial: " + str(model["serial_number"]))
+    if device.get("stored_serial"):
+        lines.append("Stored pairing serial: " + str(device["stored_serial"]))
     if device.get("stored_only"):
         lines.append("Stored receiver record; live connection status not established.")
     elif not online:
@@ -138,8 +140,13 @@ def merge_inventory(inventory, status):
             seen.add((s["uid"],s["product_id"]))
             r["dk_status"] = s
             if s.get("stored_slots_complete"):
-                existing = {d.get("slot") for d in paired}
-                paired.extend(dict(d,stored_only=True,online=False) for d in s.get("stored_slots",[]) if d["slot"] not in existing)
+                existing = {d.get("slot"):d for d in paired}
+                for stored in s.get("stored_slots",[]):
+                    live = existing.get(stored["slot"])
+                    if live is None:
+                        paired.append(dict(stored,stored_only=True,online=False))
+                    elif live.get("wpid") == stored.get("wpid") and stored.get("stored_serial"):
+                        live["stored_serial"] = stored["stored_serial"]
         result.append(dict(group,receiver=r,paired=sorted(paired,key=lambda d:d.get("slot",0))))
     for s in status or []:
         uid,pid = s.get("uid"),s.get("product_id")

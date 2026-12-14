@@ -2,6 +2,8 @@
 use std::process::ExitCode;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod receiver_status;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod stored_removal;
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
@@ -12,6 +14,7 @@ fn main() -> ExitCode {
         Some("receiver-status") => receiver_status_command(),
         Some("pair") => pair(),
         Some("unpair") => unpair(),
+        Some("unpair-stored") => unpair_stored(),
         None | Some("--help" | "-h") => {
             println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  usb-presence  List Logitech receiver USB nodes without opening them\n  receiver-status  Read original Unifying receiver registers as JSON\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
             ExitCode::SUCCESS
@@ -282,3 +285,28 @@ fn usb_presence() -> ExitCode {
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn usb_presence() -> ExitCode { eprintln!("USB presence unavailable on this platform"); ExitCode::FAILURE }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn unpair_stored() -> ExitCode {
+    let args: Vec<_> = std::env::args().skip(2).collect();
+    if args.len() != 7 || args[5] != "--experimental" || args[6] != "--confirm" {
+        eprintln!("Experimental hardware validation only: unpair-stored <decimal-pid> <uid> <slot> <decimal-wpid> <stored-serial> --experimental --confirm");
+        return ExitCode::FAILURE;
+    }
+    let (Ok(pid),Ok(slot),Ok(wpid)) = (args[0].parse::<u16>(),args[2].parse::<u8>(),args[3].parse::<u16>()) else {
+        eprintln!("Invalid device identifiers"); return ExitCode::FAILURE;
+    };
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(rt) => rt, Err(e) => { eprintln!("{e}"); return ExitCode::FAILURE; }
+    };
+    // A whole-operation timeout must report an uncertain outcome; a timeout
+    // after the removal write cannot be described as a harmless failure.
+    match rt.block_on(async { tokio::time::timeout(std::time::Duration::from_secs(150),
+        stored_removal::run(pid,&args[1],slot,wpid,&args[4])).await }) {
+        Ok(Ok(())) => { println!("{}",serde_json::json!({"event":"unpaired","slot":slot,"verification":"stored_identities_verified"})); ExitCode::SUCCESS }
+        Ok(Err(e)) => { eprintln!("{e}"); ExitCode::FAILURE }
+        Err(_) => { eprintln!("Stored removal timed out; outcome may be uncertain. Refresh before retrying."); ExitCode::FAILURE }
+    }
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn unpair_stored() -> ExitCode { eprintln!("Stored removal unavailable"); ExitCode::FAILURE }

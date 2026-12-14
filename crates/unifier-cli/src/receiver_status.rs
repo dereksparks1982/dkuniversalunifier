@@ -18,7 +18,7 @@ fn parse_name(data: &[u8], selector: u8) -> Option<String> {
     if name.is_empty() || name.chars().any(char::is_control) { return None; }
     Some(name.to_owned())
 }
-fn parse_slot(data: &[u8], selector: u8) -> Option<(u16, &'static str)> {
+pub(crate) fn parse_slot(data: &[u8], selector: u8) -> Option<(u16, &'static str)> {
     if data.first().copied()? != selector { return None; }
     let wpid = u16::from_be_bytes([*data.get(3)?, *data.get(4)?]);
     if wpid == 0 || wpid == 0xffff { return None; }
@@ -27,6 +27,14 @@ fn parse_slot(data: &[u8], selector: u8) -> Option<(u16, &'static str)> {
         8 => "trackball", 9 => "touchpad", _ => "unknown",
     };
     Some((wpid, kind))
+}
+/// Extended pairing information contains the persisted device serial,
+/// independent of the device's current connection or battery status.
+pub(crate) fn stored_serial(data: &[u8], selector: u8) -> Option<String> {
+    if data.first().copied()? != selector { return None; }
+    let bytes: [u8;4] = data.get(1..5)?.try_into().ok()?;
+    if bytes == [0;4] || bytes == [255;4] { return None; }
+    Some(bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(""))
 }
 fn version_bytes(data: &[u8], selector: u8) -> Option<[u8;2]> {
     if data.first().copied()? != selector { return None; }
@@ -103,7 +111,10 @@ pub async fn read_all() -> Result<Vec<Value>, String> {
             let name_selector = 0x40 + slot - 1;
             let name = channel.read_long_sub_register(INDEX,INFO,name_selector,[0,0]).await.ok()
                 .and_then(|d| parse_name(&d,name_selector));
-            slots.push(json!({"slot":slot,"wpid":wpid,"kind":kind,"codename":name}));
+            let extended = 0x30 + slot - 1;
+            let serial = channel.read_long_sub_register(INDEX,INFO,extended,[0,0]).await.ok()
+                .and_then(|d| stored_serial(&d,extended));
+            slots.push(json!({"slot":slot,"wpid":wpid,"kind":kind,"codename":name,"stored_serial":serial}));
         }
         // A count change during the slot walk invalidates the snapshot.
         let final_count = receiver.count_pairings().await.ok().filter(|c| *c <= 6);
@@ -132,6 +143,13 @@ mod tests {
         assert_eq!(parse_name(&[0x40,3,b'K',b'4',b'0'],0x40).as_deref(),Some("K40"));
         assert_eq!(parse_name(&[0x40,15,b'A'],0x40),None);
         assert_eq!(parse_name(&[0x41,1,b'A'],0x40),None);
+    }
+    #[test] fn stored_serial_checks_identity() {
+        assert_eq!(stored_serial(&[0x30,0x12,0x34,0x56,0x78],0x30).as_deref(),Some("12345678"));
+        assert_eq!(stored_serial(&[0x31,1,2,3,4],0x30),None);
+        assert_eq!(stored_serial(&[0x30,0,0,0,0],0x30),None);
+        assert_eq!(stored_serial(&[0x30,255,255,255,255],0x30),None);
+        assert_eq!(stored_serial(&[0x30,1],0x30),None);
     }
     #[test] fn firmware_checks_selector() {
         assert_eq!(version_bytes(&[1,0x12,0x08],1),Some([0x12,0x08]));

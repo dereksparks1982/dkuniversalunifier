@@ -70,6 +70,7 @@ def main():
             native_dir = bundle
         shutil.copy2(engine_src, native_dir / engine)
         shutil.copytree(ROOT / "third_party", bundle / "third_party")
+        shutil.copytree(ROOT / "assets", bundle / "assets")
         shutil.copy2(ROOT / "VERSION", bundle / "VERSION")
         shutil.copy2(ROOT / "docs" / "PORTABLE-TEST.md", bundle / "PORTABLE-TEST.md")
         if system == "linux":
