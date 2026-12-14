@@ -21,7 +21,7 @@ def receiver_choices(receivers, inventory, status=None, allow_bolt=False):
         full = False
         if len(matches) == 1:
             devices = matches[0].get("paired", [])
-            full = r["product_id"] in (0xc52b, 0xc532) and set(range(1, 7)).issubset({d["slot"] for d in devices if type(d.get("slot")) is int})
+            full = r["product_id"] in (0xc52b, 0xc532, 0xc548) and set(range(1, 7)).issubset({d["slot"] for d in devices if type(d.get("slot")) is int})
             names = ", ".join(device_label(d) for d in devices) or "No devices reported"
             summary = slot_summary(r["product_id"], devices)
         else:
@@ -65,7 +65,7 @@ def battery_label(device):
 
 def slot_summary(product, devices):
     slots = {d.get("slot") for d in devices if type(d.get("slot")) is int and d["slot"] > 0}
-    if product not in (0xc52b, 0xc532):
+    if product not in (0xc52b, 0xc532, 0xc548):
         return "%d reported; capacity unknown" % len(slots)
     occupied = len(slots.intersection(range(1, 7)))
     if occupied == 6:
@@ -110,6 +110,8 @@ def device_details(device):
         lines.append("Serial: " + str(model["serial_number"]))
     if device.get("stored_serial"):
         lines.append("Stored pairing serial: " + str(device["stored_serial"]))
+    if type(device.get("encrypted")) is bool:
+        lines.append("Receiver-reported link encryption: " + ("Yes" if device["encrypted"] else "No"))
     if device.get("stored_only"):
         lines.append("Stored receiver record; live connection status not established.")
     elif not online:
@@ -153,7 +155,7 @@ def merge_inventory(inventory, status):
     for s in status or []:
         uid,pid = s.get("uid"),s.get("product_id")
         if uid and (uid,pid) not in seen and match_status(status,uid,pid) is s:
-            r = {"name":"Unifying Receiver","vendor_id":1133,"product_id":pid,"unique_id":uid,"dk_status":s}
+            r = {"name":"Logi Bolt Receiver" if pid == 0xc548 else "Unifying Receiver","vendor_id":1133,"product_id":pid,"unique_id":uid,"dk_status":s}
             paired = [dict(d,stored_only=True,online=False) for d in s.get("stored_slots",[])] if s.get("stored_slots_complete") else []
             result.append({"receiver":r,"paired":paired})
     return result

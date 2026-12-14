@@ -362,7 +362,7 @@ class Wizard:
         self.clear("Test your device", "The receiver confirmed pairing in slot %d. Move your new mouse or type in the box using your new keyboard. Does it work?" % slot)
         verification = result.get("verification")
         if verification == "bolt_event_only":
-            note = "Bolt receiver confirmed pairing. Persistent count verification is not implemented for Bolt yet."
+            note = "Bolt receiver confirmed pairing. Persistent count verification was unavailable."
         elif verification == "count_verified":
             note = "Persistent receiver count increased by one."
         elif verification == "count_unexpected":

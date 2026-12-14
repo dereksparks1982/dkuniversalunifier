@@ -7,6 +7,8 @@ mod receiver_status;
 mod stored_removal;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod bolt_session;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod bolt_status;
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {

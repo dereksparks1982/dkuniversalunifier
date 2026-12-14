@@ -127,6 +127,11 @@ pub async fn read_all() -> Result<Vec<Value>, String> {
             "stored_slots":slots,"stored_slots_complete":complete,
             "firmware":firmware(&channel).await}));
     }
+    // Bolt uses its own register layout. An unavailable Bolt scan must not
+    // discard the already collected Unifying status.
+    if let Ok(Ok(mut bolt)) = tokio::time::timeout(Duration::from_secs(15),crate::bolt_status::read_all()).await {
+        rows.append(&mut bolt);
+    }
     Ok(rows)
 }
 

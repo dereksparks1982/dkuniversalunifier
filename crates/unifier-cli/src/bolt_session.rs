@@ -44,6 +44,11 @@ async fn run(pid:u16,uid:&str)->ExitCode {
     if matches.len()!=1 || matches[0].product_id!=pid || matches[0].family!=ReceiverFamily::Bolt || matches[0].uid.as_deref()!=Some(uid) {
         eprintln!("Selected Bolt receiver missing or ambiguous");return ExitCode::FAILURE;
     }
+    let before=crate::bolt_status::selected_count(uid).await;
+    if before==Some(6) {
+        emit(json!({"event":"error","message":"No free pairing slot: Bolt receiver reports six persistent pairings."}));
+        return ExitCode::FAILURE;
+    }
     let (input_tx,mut input_rx)=tokio::sync::mpsc::unbounded_channel();
     std::thread::spawn(move||{
         for line in std::io::stdin().lock().lines() {
@@ -110,7 +115,14 @@ async fn run(pid:u16,uid:&str)->ExitCode {
     }
     match (result,slot){
         (Ok(()),Some(s))=>{
-            emit(json!({"event":"paired","slot":s,"verification":"bolt_event_only"}));
+            emit(json!({"event":"verifying","slot":s}));
+            let after=crate::bolt_status::selected_count(uid).await;
+            let verification=match dk_unifier_core::verify_count_change(before,after,1,6) {
+                dk_unifier_core::CountVerification::Verified=>"count_verified",
+                dk_unifier_core::CountVerification::Unexpected=>"count_unexpected",
+                dk_unifier_core::CountVerification::Unavailable=>"count_unavailable",
+            };
+            emit(json!({"event":"paired","slot":s,"verification":verification,"before_count":before,"after_count":after}));
             ExitCode::SUCCESS
         }
         (Err(e),_)=>{emit(json!({"event":"error","message":e.to_string()}));ExitCode::FAILURE}
