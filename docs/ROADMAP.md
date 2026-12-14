@@ -3,8 +3,9 @@
 | Version | Deliverable |
 | --- | --- |
 | 0.1.0 | Shared core, pinned upstream receiver API, discovery CLI, project documentation |
-| 0.2 | Unifying pairing/unpairing, enumeration, cancellable session, physical Linux validation |
-| 0.3 | Standalone GUI with accessible guided pairing, stable receiver selection |
+| 0.2.0 | Classic wizard source, Unifying pairing session and read-only inventory; compilation and hardware acceptance pending |
+| 0.2.1 | Verified unpairing, Linux permission setup, compile and physical acceptance |
+| 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |
 | 0.6 | Nano and LIGHTSPEED model-specific validation |

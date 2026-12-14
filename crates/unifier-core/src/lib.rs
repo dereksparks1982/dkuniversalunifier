@@ -26,7 +26,7 @@ impl Receiver {
 pub enum Operation { Inspect, Pair, Unpair { slot: u8 } }
 
 /// Reject destructive operations without a stable receiver identity and explicit consent.
-/// Actual writes are intentionally absent in v0.1.0.
+/// Pairing is enabled only for explicitly selected, supported receivers.
 pub fn validate_operation(receiver: &Receiver, op: &Operation, confirmed: bool) -> Result<(), &'static str> {
     if matches!(op, Operation::Inspect) { return Ok(()); }
     if !receiver.has_stable_identity() { return Err("Receiver identity unavailable"); }

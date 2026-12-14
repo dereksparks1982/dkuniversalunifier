@@ -1,0 +1,7 @@
+# Classic setup interface
+
+Reference: original Logitech Unifying Software, not Logi Options+, Solaar or OpenLogi GUI. Use an independent DK visual identity: light neutral surfaces, thin orange rule, compact wizard, rectangular controls, Back / Next / Cancel / Finish, and an Advanced receiver tree with details. No vendor logo or copied artwork.
+
+Standard workflow: welcome, select detected receiver, wait for confirmed open pairing lock, switch device off/on, test device, Finish. No simulated success. Cancellation asks the engine to close the pairing session rather than forcibly killing it. Advanced inventory is read-only in 0.2.0; remove-device controls must wait for a safely verified unpair workflow.
+
+The prototype uses Python Tk for a traditional cross-platform interface, with the same Rust CLI available to Media Window. Standalone binary packaging is a later acceptance gate; development requires Python/Tk and Rust. No updater, agent, account or internet requirement at runtime. No additional Media Window modifications.
