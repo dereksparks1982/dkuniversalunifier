@@ -1,17 +1,20 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.2.0** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.2.1** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Media Window Toolbox will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
 ## Developer entry points
+- On Linux, if access is denied, run `sh packaging/linux/enable-receiver-access.sh` once as your regular user.
+- GUI helper tests: `python3 -m unittest discover -s desktop -p 'test_*.py'`.
+- [Hardware test log](docs/HARDWARE-RESULTS.md).
 - Build the engine: `cargo build -p dk-unifier-cli`.
 - Launch the classic wizard: `python3 desktop/unifier.py` (Python with Tk required).
-- Advanced mode reads live inventory. Unifying pairing requires explicit receiver selection; Bolt pairing and unpairing are not yet enabled.
+- Advanced mode reads live inventory and offers confirmed removal of an identified online Unifying device. Bolt pairing remains disabled. New removal code is untested on hardware.
 - [Classic interface design](docs/DESIGN.md).
 - `cargo test --workspace` — core model tests.
-- `cargo run -p dk-unifier-cli -- list` — native receiver discovery (requires Rust 1.99 and native platform build prerequisites; not hardware-tested yet).
+- `cargo run -p dk-unifier-cli -- list` — native receiver discovery (requires Rust 1.99 and native platform build prerequisites; previously verified on Ubuntu with two Unifying receivers).
 - `cargo run -p dk-unifier-cli -- --version` — version.
 - `git submodule update --init vendor/openlogi` — optional upstream reference checkout if available; the build uses a pinned Cargo dependency instead.
 

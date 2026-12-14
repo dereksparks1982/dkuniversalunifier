@@ -6,6 +6,8 @@ from pathlib import Path
 import queue
 import subprocess
 import threading
+import time
+from receiver_model import receiver_choices, pairing_message, device_label
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -21,7 +23,7 @@ class Wizard:
     def __init__(self, root):
         self.root = root
         root.title("DK Universal Unifier")
-        root.geometry("620x420")
+        root.geometry("650x465")
         root.minsize(600, 400)
         root.configure(bg="#ededed")
         self.events = queue.Queue()
@@ -32,6 +34,7 @@ class Wizard:
         self.receivers = []
         self.selected = None
         self.slot = None
+        self.deadline = None
         self.page = "welcome"
         style = ttk.Style(root)
         if "clam" in style.theme_names():
@@ -83,6 +86,8 @@ class Wizard:
         if self.page == "welcome" or self.page == "retry":
             self.scan()
         elif self.page == "select":
+            self.prepare_pair()
+        elif self.page == "prepare":
             self.start_pair()
         elif self.page == "test":
             if self.works.get() != "yes":
@@ -111,10 +116,27 @@ class Wizard:
         self.page = "scan"
         self.clear("Finding your receiver", "Please leave your USB receiver connected.")
         self.controls(enabled=False, back=False, advanced=False)
-        self.run_read("list", "receivers", 25)
+        self.busy = True
+        def work():
+            try:
+                def read(command, timeout):
+                    p = subprocess.run([engine_path(), command], capture_output=True, text=True, timeout=timeout)
+                    if p.returncode: raise RuntimeError(p.stderr.strip() or "Receiver engine failed.")
+                    data = json.loads(p.stdout)
+                    if not isinstance(data, list): raise ValueError("Invalid receiver response")
+                    return data
+                receivers = read("list", 25)
+                try:
+                    inventory = read("inventory", 50)
+                except Exception:
+                    inventory = None
+                self.events.put(("receivers", receiver_choices(receivers, inventory)))
+            except Exception as e:
+                self.events.put(("read_error", str(e)))
+        threading.Thread(target=work, daemon=True).start()
 
     def choose(self, data):
-        self.receivers = [r for r in data if r.get("protocol") == "logitech_unifying" and isinstance(r.get("uid"), str) and r["uid"].strip()]
+        self.receivers = data
         self.page = "select"
         if not self.receivers:
             self.page = "retry"
@@ -125,18 +147,32 @@ class Wizard:
         self.choice = tk.Listbox(self.body, height=5, exportselection=False)
         self.choice.pack(fill="x")
         for r in self.receivers:
-            self.choice.insert("end", "Logitech Unifying  |  %04X  |  %s" % (r["product_id"], r["uid"]))
-        self.choice.selection_set(0)
-        self.controls()
+            self.choice.insert("end", r["label"])
+        if len(self.receivers) == 1:
+            self.choice.selection_set(0)
+        self.controls(enabled=len(self.receivers) == 1)
+        self.choice.bind("<<ListboxSelect>>", lambda _: self.next_btn.configure(state="normal" if self.choice.curselection() else "disabled"))
+        ttk.Label(self.body, text="To move a device, disconnect its original receiver first.", wraplength=540).pack(anchor="w", pady=8)
 
-    def start_pair(self):
+    def prepare_pair(self):
         selection = self.choice.curselection()
         if not selection: return
         self.selected = self.receivers[selection[0]]
+        self.page = "prepare"
+        self.clear("Prepare your device", "Switch the device you want to add OFF. Leave the selected receiver connected. If moving from another receiver, unplug the original receiver first. Keep another working input device available.")
+        ttk.Label(self.body, text=self.selected["label"], wraplength=540).pack(anchor="w", pady=8)
+        ttk.Label(self.body, text="When ready, click Next. Do not switch the device on until instructed.", wraplength=540).pack(anchor="w", pady=8)
+        self.controls(advanced=False)
+
+    def start_pair(self):
+        if self.selected is None: return
         self.page = "pair"
         self.clear("Connect your device", "Leave the new mouse or keyboard switched off. The wizard will tell you when to switch it on.")
+        self.deadline = None
         self.status = tk.StringVar(value="Opening the receiver...")
-        ttk.Label(self.body, textvariable=self.status, wraplength=530).pack(anchor="w", pady=12)
+        self.countdown = tk.StringVar(value="")
+        ttk.Label(self.body, textvariable=self.status, wraplength=530, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=12)
+        ttk.Label(self.body, textvariable=self.countdown).pack(anchor="w")
         self.controls(enabled=False, back=False, advanced=False)
         self.busy = True
         self.cancel_requested = False
@@ -171,6 +207,8 @@ class Wizard:
 
     def cancel_pair(self):
         self.cancel_requested = True
+        self.deadline = None
+        if hasattr(self, "countdown"): self.countdown.set("")
         if self.proc is not None and self.proc.stdin is not None:
             try: self.proc.stdin.close()
             except OSError: pass
@@ -212,13 +250,16 @@ class Wizard:
         pane.add(tree, weight=1)
         pane.add(detail, weight=1)
         values = {}
+        targets = {}
         for item in data:
             r = item.get("receiver", {})
             node = tree.insert("", "end", text=r.get("name") or "Receiver", open=True)
             values[node] = "Product ID: %04X\nReceiver ID: %s" % (r.get("product_id", 0), r.get("unique_id") or "Unavailable")
             for d in item.get("paired", []):
-                name = d.get("codename") or "Device in slot %s" % d.get("slot", "?")
+                name = device_label(d)
                 child = tree.insert(node, "end", text=name)
+                if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532) and r.get("unique_id") and d.get("online") and isinstance(d.get("wpid"), int) and isinstance(d.get("slot"), int) and d.get("codename"):
+                    targets[child] = (r, d)
                 b = (d.get("battery") or {}).get("percentage")
                 values[child] = "%s\nSlot: %s\nStatus: %s\nBattery: %s" % (name, d.get("slot"), "Online" if d.get("online") else "Offline", str(b) + "%" if b is not None else "Unavailable")
         def select(_=None):
@@ -227,11 +268,35 @@ class Wizard:
             key = tree.selection()
             detail.insert("end", values.get(key[0], "") if key else "")
             detail.configure(state="disabled")
+            remove.configure(state="normal" if key and key[0] in targets else "disabled")
+        actions = ttk.Frame(self.body)
+        actions.pack(fill="x", pady=5)
+        ttk.Button(actions, text="Refresh", command=self.advanced).pack(side="left")
+        remove = ttk.Button(actions, text="Unpair device...", state="disabled", command=lambda: self.remove_device(targets.get(tree.selection()[0]) if tree.selection() else None))
+        remove.pack(side="right")
         tree.bind("<<TreeviewSelect>>", select)
         if tree.get_children(): tree.selection_set(tree.get_children()[0])
         select()
-        ttk.Button(self.body, text="Refresh", command=self.advanced).pack(anchor="w", pady=5)
         self.controls(enabled=False, back=True, advanced=False)
+
+    def remove_device(self, target):
+        if self.busy or not target: return
+        r, d = target
+        name = device_label(d)
+        if not messagebox.askyesno("Unpair device", "Remove %s from receiver %s, slot %s?\n\nIt will stop working through this receiver. Make sure another keyboard or mouse is available. This cannot be undone without pairing again." % (name, r["unique_id"], d["slot"]), default="no"):
+            return
+        self.page = "unpair"
+        self.clear("Removing device", "Please keep the receiver connected while the selected slot is removed.")
+        self.controls(enabled=False, back=False, advanced=False)
+        self.busy = True
+        def work():
+            try:
+                args = [engine_path(), "unpair", str(r["product_id"]), r["unique_id"], str(d["slot"]), str(d["wpid"]), d["codename"], "--confirm"]
+                p = subprocess.run(args, capture_output=True, text=True, timeout=120)
+                if p.returncode: raise RuntimeError(p.stderr.strip() or "Removal could not be verified. Refresh Advanced before retrying.")
+                self.events.put(("unpaired", name))
+            except Exception as e: self.events.put(("unpair_error", str(e)))
+        threading.Thread(target=work, daemon=True).start()
 
     def poll(self):
         try:
@@ -242,9 +307,11 @@ class Wizard:
                     if self.cancel_requested or self.closing: self.cancel_pair()
                 elif event == "searching":
                     if not self.cancel_requested:
-                        self.status.set("Switch the new device OFF and then ON now.")
+                        self.status.set("Switch your device ON now.")
+                        self.deadline = time.monotonic() + 30
                 else:
                     self.busy = False
+                    self.deadline = None
                     self.proc = None
                     self.cancel_btn.configure(state="normal")
                     if self.closing:
@@ -253,12 +320,21 @@ class Wizard:
                     if event == "receivers": self.choose(data)
                     elif event == "inventory": self.show_inventory(data)
                     elif event == "paired": self.test_device(data)
+                    elif event == "unpaired":
+                        messagebox.showinfo("Device removed", data + " was removed and the slot was verified.")
+                        self.advanced()
+                    elif event == "unpair_error":
+                        messagebox.showwarning("Check receiver", str(data))
+                        self.advanced()
                     else:
                         self.page = "retry"
-                        self.clear("Unable to complete setup", str(data))
+                        self.clear("Unable to complete setup", pairing_message(str(data)))
                         self.controls("Retry")
         except queue.Empty:
             pass
+        if self.deadline is not None and self.page == "pair":
+            left = max(0, int(self.deadline - time.monotonic() + 0.999))
+            self.countdown.set("About %d seconds remaining" % left if left else "Waiting for receiver confirmation...")
         self.root.after(80, self.poll)
 
 if __name__ == "__main__":

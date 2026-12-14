@@ -4,7 +4,7 @@
 | --- | --- |
 | 0.1.0 | Shared core, pinned upstream receiver API, discovery CLI, project documentation |
 | 0.2.0 | Classic wizard source, Unifying pairing session and read-only inventory; compilation and hardware acceptance pending |
-| 0.2.1 | Verified unpairing, Linux permission setup, compile and physical acceptance |
+| 0.2.1 | Receiver/device labels, preparation and countdown, explicit permission helper, guarded unpair implementation; compile and hardware acceptance pending |
 | 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |

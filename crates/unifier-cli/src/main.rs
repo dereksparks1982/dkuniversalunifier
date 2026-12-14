@@ -7,8 +7,9 @@ fn main() -> ExitCode {
         Some("list") => list(),
         Some("inventory") => inventory(),
         Some("pair") => pair(),
+        Some("unpair") => unpair(),
         None | Some("--help" | "-h") => {
-            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.");
+            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
             ExitCode::SUCCESS
         }
         Some(other) => { eprintln!("Unknown command: {other}"); ExitCode::FAILURE }
@@ -132,3 +133,64 @@ fn pair() -> ExitCode {
 fn inventory() -> ExitCode { eprintln!("Inventory not supported on this platform yet"); ExitCode::FAILURE }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn pair() -> ExitCode { eprintln!("Pairing not supported on this platform yet"); ExitCode::FAILURE }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn unpair() -> ExitCode {
+    use dk_unifier_core::{Operation, Protocol, Receiver, validate_operation};
+    use openlogi_hid::{DeviceRoute, ReceiverFamily};
+    let args: Vec<_> = std::env::args().skip(2).collect();
+    if args.len() != 6 || args[5] != "--confirm" {
+        eprintln!("Unpairing requires receiver, slot, device identity and explicit confirmation.");
+        return ExitCode::FAILURE;
+    }
+    let (Ok(pid), Ok(slot), Ok(wpid)) = (args[0].parse::<u16>(), args[2].parse::<u8>(), args[3].parse::<u16>()) else {
+        eprintln!("Invalid receiver or device identifier"); return ExitCode::FAILURE;
+    };
+    let uid = args[1].clone();
+    let name = args[4].clone();
+    if !matches!(pid, 0xc52b | 0xc532) || name.trim().is_empty() { eprintln!("Unsupported receiver or missing device name"); return ExitCode::FAILURE; }
+    let receiver = Receiver { vendor_id: 0x046d, product_id: pid, uid: Some(uid.clone()), protocol: Protocol::LogitechUnifying, capacity: Some(6) };
+    if let Err(e) = validate_operation(&receiver, &Operation::Unpair { slot }, true) {
+        eprintln!("{e}"); return ExitCode::FAILURE;
+    }
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(rt) => rt, Err(e) => { eprintln!("{e}"); return ExitCode::FAILURE; }
+    };
+    rt.block_on(async {
+        let receivers = match tokio::time::timeout(std::time::Duration::from_secs(20), openlogi_hid::list_pairing_receivers()).await {
+            Ok(Ok(r)) => r, _ => { eprintln!("Cannot verify receiver identity"); return ExitCode::FAILURE; }
+        };
+        let same: Vec<_> = receivers.iter().filter(|r| r.uid.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(&uid))).collect();
+        if same.len() != 1 || same[0].product_id != pid || same[0].family != ReceiverFamily::Unifying {
+            eprintln!("Receiver missing or ambiguous"); return ExitCode::FAILURE;
+        }
+        let before = match tokio::time::timeout(std::time::Duration::from_secs(45), openlogi_hid::enumerate()).await {
+            Ok(Ok(r)) => r, _ => { eprintln!("Cannot verify current paired devices"); return ExitCode::FAILURE; }
+        };
+        let groups: Vec<_> = before.iter().filter(|r| r.receiver.vendor_id == 0x046d && r.receiver.product_id == pid && r.receiver.unique_id.as_deref() == Some(uid.as_str())).collect();
+        if groups.len() != 1 || groups[0].paired.iter().filter(|d| d.slot == slot).count() != 1 ||
+            !groups[0].paired.iter().any(|d| d.slot == slot && d.online && d.wpid == Some(wpid) && d.codename.as_deref() == Some(name.as_str())) {
+            eprintln!("Selected device changed, is offline, or cannot be identified. Refresh and try again."); return ExitCode::FAILURE;
+        }
+        let other_slots: Vec<_> = groups[0].paired.iter().filter(|d| d.slot != slot).map(|d| d.slot).collect();
+        let route = DeviceRoute::Unifying { receiver_uid: uid.clone(), slot };
+        let backend = openlogi_hid::host::backend();
+        if let Err(e) = openlogi_hid::pairing::unpair(&*backend, &route).await {
+            eprintln!("Unpair request failed: {e}; refresh before retrying"); return ExitCode::FAILURE;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let after = match tokio::time::timeout(std::time::Duration::from_secs(45), openlogi_hid::enumerate()).await {
+            Ok(Ok(r)) => r, _ => { eprintln!("Removal requested, but verification failed. Refresh before retrying."); return ExitCode::FAILURE; }
+        };
+        let groups: Vec<_> = after.iter().filter(|r| r.receiver.vendor_id == 0x046d && r.receiver.product_id == pid && r.receiver.unique_id.as_deref() == Some(uid.as_str())).collect();
+        if groups.len() != 1 || groups[0].paired.iter().any(|d| d.slot == slot) ||
+            !other_slots.iter().all(|s| groups[0].paired.iter().any(|d| d.slot == *s)) {
+            eprintln!("Removal requested, but slot state could not be verified. Refresh before retrying."); return ExitCode::FAILURE;
+        }
+        println!("{}", serde_json::json!({"event":"unpaired","slot":slot}));
+        ExitCode::SUCCESS
+    })
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn unpair() -> ExitCode { eprintln!("Unpairing not supported on this platform yet"); ExitCode::FAILURE }
