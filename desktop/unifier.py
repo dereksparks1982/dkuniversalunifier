@@ -11,7 +11,7 @@ import queue
 import subprocess
 import threading
 import time
-from receiver_model import receiver_choices, pairing_message, device_label, battery_label, receiver_details, device_details
+from receiver_model import receiver_choices, pairing_message, device_label, battery_label, receiver_details, device_details, merge_inventory
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
@@ -193,7 +193,11 @@ class Wizard:
                     inventory = read("inventory", 50)
                 except Exception:
                     inventory = None
-                self.events.put(("receivers", receiver_choices(receivers, inventory)))
+                try:
+                    status = read("receiver-status", 65)
+                except Exception:
+                    status = None
+                self.events.put(("receivers", receiver_choices(receivers, inventory, status)))
             except Exception as e:
                 self.events.put(("read_error", str(e)))
         threading.Thread(target=work, daemon=True).start()
@@ -327,7 +331,21 @@ class Wizard:
         self.page = "advanced"
         self.clear("Advanced receiver management", "Reading connected receivers and their paired devices...")
         self.controls(enabled=False, back=False, advanced=False)
-        self.run_read("inventory", "inventory", 50)
+        self.busy = True
+        def work():
+            def read(command, timeout):
+                p = subprocess.run([engine_path(), command], capture_output=True, text=True, timeout=timeout, **engine_options())
+                if p.returncode: raise RuntimeError(p.stderr.strip() or command + " failed")
+                rows = json.loads(p.stdout)
+                if not isinstance(rows,list): raise ValueError("Invalid receiver response")
+                return rows
+            try:
+                inventory = read("inventory",50)
+                try: status = read("receiver-status",65)
+                except Exception: status = None
+                self.events.put(("inventory",merge_inventory(inventory,status)))
+            except Exception as e: self.events.put(("read_error",str(e)))
+        threading.Thread(target=work,daemon=True).start()
 
     def show_inventory(self, data):
         self.clear("Advanced receiver management", "Select a receiver or device to inspect its reported details.")
@@ -349,7 +367,7 @@ class Wizard:
             values[node] = receiver_details(r, paired)
             for d in item.get("paired", []):
                 name = device_label(d)
-                child = tree.insert(node, "end", text="%s. %s%s" % (d.get("slot", "?"), name, "" if d.get("online") else " (offline)"))
+                child = tree.insert(node, "end", text="%s. %s%s" % (d.get("slot", "?"), name, " (stored)" if d.get("stored_only") else "" if d.get("online") else " (offline)"))
                 if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532) and r.get("unique_id") and d.get("online") and isinstance(d.get("wpid"), int) and isinstance(d.get("slot"), int) and d.get("codename"):
                     targets[child] = (r, d)
                 values[child] = device_details(d)

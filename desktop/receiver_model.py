@@ -3,7 +3,7 @@
 def device_label(device):
     return device.get("codename") or "Device in slot %s" % device.get("slot", "?")
 
-def receiver_choices(receivers, inventory):
+def receiver_choices(receivers, inventory, status=None):
     result = []
     identities = {}
     for r in receivers:
@@ -25,6 +25,13 @@ def receiver_choices(receivers, inventory):
             summary = slot_summary(r["product_id"], devices)
         else:
             names, summary = "Device list unavailable", "Slots unknown"
+        measured = match_status(status, r["uid"], r["product_id"])
+        if measured is not None:
+            if measured.get("paired_count") is not None:
+                summary = measured_summary(measured)
+                full = measured.get("free_slots") == 0 or measured.get("paired_count") == 6
+            if measured.get("stored_slots_complete"):
+                names = ", ".join(device_label(d) for d in measured.get("stored_slots", [])) or names
         result.append(dict(r, full=full, label="%s | %s | %s" % (names, r["uid"], summary)))
     return result
 
@@ -73,7 +80,16 @@ def receiver_details(receiver, devices):
         lines.append("Pairing slots: " + slot_summary(product, devices))
     else:
         lines.append("Reported devices: %d" % len(devices))
-    lines.append("Firmware version: Not yet available")
+    measured = receiver.get("dk_status")
+    if measured:
+        lines.append(measured_summary(measured))
+        fw = measured.get("firmware") or {}
+        if fw.get("version"):
+            lines.append("Firmware version: " + fw["version"] + (".B" + fw["build"] if fw.get("build") else ""))
+            if fw.get("bootloader"): lines.append("Bootloader: " + fw["bootloader"])
+        else: lines.append("Firmware version: Unavailable")
+    else:
+        lines.append("Firmware version: Not yet available")
     return "\n".join(lines)
 
 def device_details(device):
@@ -81,7 +97,7 @@ def device_details(device):
     wpid = device.get("wpid")
     online = device.get("online") is True
     lines = [device_label(device), "Slot: %s" % device.get("slot", "?"),
-             "Status: " + ("Online" if online else "Offline / unreachable"),
+             "Status: " + ("Unknown (stored record)" if device.get("stored_only") else "Online" if online else "Offline / unreachable"),
              "Device type: %s" % str(device.get("kind") or "Unknown").capitalize(),
              "Wireless product ID: " + ("%04X" % wpid if type(wpid) is int else "Unavailable"),
              "Battery: " + battery_label(device)]
@@ -90,6 +106,45 @@ def device_details(device):
         lines.append("Unit ID: " + "".join("%02X" % b for b in unit))
     if model.get("serial_number"):
         lines.append("Serial: " + str(model["serial_number"]))
-    if not online:
+    if device.get("stored_only"):
+        lines.append("Stored receiver record; live connection status not established.")
+    elif not online:
         lines.append("Slot retained; wake the device to read its identity and enable removal.")
     return "\n".join(lines)
+
+def match_status(status, uid, pid):
+    if not uid: return None
+    rows = [s for s in (status or []) if s.get("uid") == uid and s.get("product_id") == pid and not s.get("error")]
+    return rows[0] if len(rows) == 1 else None
+
+def measured_summary(status):
+    count, capacity, free = (status.get(k) for k in ("paired_count","capacity","free_slots"))
+    if type(count) is int and type(capacity) is int and type(free) is int and 0 <= count <= capacity and free == capacity-count:
+        return "Receiver reports %d / %d paired; %d free" % (count,capacity,free)
+    if type(count) is int:
+        return "Receiver reports %d paired; capacity not confirmed" % count
+    return "Receiver count unavailable or changed during scan"
+
+def merge_inventory(inventory, status):
+    # Only complete stable register snapshots may supplement missing slots.
+    # A stored record is never eligible for destructive actions.
+    result = []
+    seen = set()
+    for group in inventory:
+        r = dict(group.get("receiver") or {})
+        paired = [dict(d) for d in group.get("paired", [])]
+        s = match_status(status,r.get("unique_id"),r.get("product_id")) if r.get("vendor_id") == 1133 else None
+        if s:
+            seen.add((s["uid"],s["product_id"]))
+            r["dk_status"] = s
+            if s.get("stored_slots_complete"):
+                existing = {d.get("slot") for d in paired}
+                paired.extend(dict(d,stored_only=True,online=False) for d in s.get("stored_slots",[]) if d["slot"] not in existing)
+        result.append(dict(group,receiver=r,paired=sorted(paired,key=lambda d:d.get("slot",0))))
+    for s in status or []:
+        uid,pid = s.get("uid"),s.get("product_id")
+        if uid and (uid,pid) not in seen and match_status(status,uid,pid) is s:
+            r = {"name":"Unifying Receiver","vendor_id":1133,"product_id":pid,"unique_id":uid,"dk_status":s}
+            paired = [dict(d,stored_only=True,online=False) for d in s.get("stored_slots",[])] if s.get("stored_slots_complete") else []
+            result.append({"receiver":r,"paired":paired})
+    return result

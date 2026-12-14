@@ -10,6 +10,7 @@
 | 0.2.4 | Universal archive assembly, native macOS app build path, per-target manifest and consistency checks; native builds pending |
 | 0.2.5 | Model-specific capacity, full receiver preflight, detailed offline inventory, stronger post-unpair identity verification |
 | 0.2.6 | Read-only local health reports, full-receiver GUI guard, ambiguous identity rejection and report privacy tests |
+| 0.2.7 | Native receiver register status, firmware/bootloader reads, receiver-reported counts, stored offline identities, parser and merge tests |
 | 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |

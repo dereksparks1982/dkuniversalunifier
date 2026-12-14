@@ -1,15 +1,18 @@
 #![forbid(unsafe_code)]
 use std::process::ExitCode;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod receiver_status;
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         Some("--version" | "-V") => { println!("DK Universal Unifier {}", dk_unifier_core::VERSION); ExitCode::SUCCESS }
         Some("list") => list(),
         Some("inventory") => inventory(),
+        Some("receiver-status") => receiver_status_command(),
         Some("pair") => pair(),
         Some("unpair") => unpair(),
         None | Some("--help" | "-h") => {
-            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
+            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  receiver-status  Read original Unifying receiver registers as JSON\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
             ExitCode::SUCCESS
         }
         Some(other) => { eprintln!("Unknown command: {other}"); ExitCode::FAILURE }
@@ -207,3 +210,17 @@ fn unpair() -> ExitCode {
 
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn unpair() -> ExitCode { eprintln!("Unpairing not supported on this platform yet"); ExitCode::FAILURE }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn receiver_status_command() -> ExitCode {
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(rt) => rt, Err(e) => { eprintln!("{e}"); return ExitCode::FAILURE; }
+    };
+    match rt.block_on(async { tokio::time::timeout(std::time::Duration::from_secs(60), receiver_status::read_all()).await }) {
+        Ok(Ok(rows)) => { println!("{}", serde_json::Value::Array(rows)); ExitCode::SUCCESS }
+        Ok(Err(e)) => { eprintln!("Receiver status failed: {e}"); ExitCode::FAILURE }
+        Err(_) => { eprintln!("Receiver status timed out"); ExitCode::FAILURE }
+    }
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn receiver_status_command() -> ExitCode { eprintln!("Receiver status unavailable on this platform"); ExitCode::FAILURE }

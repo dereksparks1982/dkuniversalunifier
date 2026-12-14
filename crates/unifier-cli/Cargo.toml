@@ -13,4 +13,5 @@ serde_json.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
 openlogi-hid.workspace = true
+openlogi-hidpp.workspace = true
 tokio.workspace = true

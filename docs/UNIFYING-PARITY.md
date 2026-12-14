@@ -5,7 +5,7 @@ References:
 - https://support.logi.com/hc/en-150/articles/360023181754-Unpair-a-mouse-or-keyboard-from-the-Unifying-receiver
 - https://support.logi.com/hc/en-001/articles/5470036605975-Unifying-Receiver-Software-Pairing-and-Troubleshooting
 
-Status as of v0.2.6 (source implementation is not proof of hardware success):
+Status as of v0.2.7 (source implementation is not proof of hardware success):
 - Linux c52b discovery, multiple receivers, device inventory: observed in v0.2.0.
 - CLI pairing: user reported success moving K400 Plus onto M510 receiver. Preserve that working configuration; no local update requested.
 - Classic wizard, selected receiver, preparation, pairing lock, device test, retry, Finish, Pair Another Device: implemented; full GUI sequence unverified.
@@ -20,3 +20,5 @@ Status as of v0.2.6 (source implementation is not proof of hardware success):
 Do not mark Unifying parity complete until a real device matrix validates pairing, retry, cancellation, full receiver, unpairing without affecting other slots, offline inventory and a standalone install on target OSes. The broader Bolt, Nano, LIGHTSPEED, Dell and other brand roadmap is separate.
 
 Beyond parity: privacy-minimized local health report (copy/save explicitly; no upload), ambiguity guards and full-receiver selection prevention. Source implementation pending verification; the report is a snapshot, not a firmware or RF health test.
+
+Native status path: `receiver-status` reads original c52b/c532 receiver identity, pairing count, reported capacity, documented slot metadata and optional firmware/bootloader version under the upstream register lock. GUI uses confirmed count when available, otherwise estimates; only complete stable slot snapshots supplement absent live inventory. Stored-only slots are not eligible for unpairing. Firmware reads do not flash or update anything. Source and parser tests are new; actual register responses, compilation and OS validation still pending.
