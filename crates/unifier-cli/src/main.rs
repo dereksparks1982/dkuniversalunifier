@@ -95,9 +95,14 @@ fn pair() -> ExitCode {
         if matches.len() != 1 || matches[0].product_id != pid || matches[0].family != ReceiverFamily::Unifying || matches[0].uid.as_deref() != Some(uid.as_str()) { eprintln!("Selected Unifying receiver missing or ambiguous"); return ExitCode::FAILURE; }
         let receiver = Receiver { vendor_id: 0x046d, product_id: pid, uid: Some(uid.clone()), protocol: Protocol::LogitechUnifying, capacity: dk_unifier_core::known_capacity(0x046d, pid) };
         if let Err(e) = validate_operation(&receiver, &Operation::Pair, true) { eprintln!("{e}"); return ExitCode::FAILURE; }
+        let before_count = receiver_status::selected_count(pid, &uid).await;
+        if before_count == Some(6) {
+            emit(serde_json::json!({"event":"error","message":"No free pairing slot: receiver reports six persistent pairings."}));
+            return ExitCode::FAILURE;
+        }
         // A positive full-slot observation prevents an unnecessary pairing session.
         // Missing inventory does not prove capacity; the receiver remains authoritative.
-        if receiver.capacity.is_some() {
+        if receiver.capacity.is_some() && before_count.is_none() {
             if let Ok(Ok(groups)) = tokio::time::timeout(std::time::Duration::from_secs(45), openlogi_hid::enumerate()).await {
                 let same: Vec<_> = groups.iter().filter(|g| g.receiver.vendor_id == 0x046d && g.receiver.product_id == pid && g.receiver.unique_id.as_deref() == Some(uid.as_str())).collect();
                 if same.len() == 1 && dk_unifier_core::observed_full(receiver.capacity, same[0].paired.iter().map(|d| d.slot)) {
@@ -115,7 +120,7 @@ fn pair() -> ExitCode {
             let _ = cmd_tx.send(PairingCommand::Cancel);
         });
         let backend = openlogi_hid::host::backend();
-        let target = ReceiverSelector::ReceiverUid { product_id: pid, uid };
+        let target = ReceiverSelector::ReceiverUid { product_id: pid, uid: uid.clone() };
         let session = openlogi_hid::pairing::run_pairing(&*backend, target, cmd_rx, evt_tx);
         tokio::pin!(session);
         let mut slot = None;
@@ -136,7 +141,20 @@ fn pair() -> ExitCode {
             if let PairingEvent::Paired { slot: s } = event { slot = Some(s); }
         }
         match (result, slot) {
-            (Ok(()), Some(s)) => { emit(serde_json::json!({"event":"paired","slot":s})); ExitCode::SUCCESS }
+            (Ok(()), Some(s)) => {
+                emit(serde_json::json!({"event":"verifying","slot":s}));
+                let after_count = receiver_status::selected_count(pid, &uid).await;
+                let verification = match dk_unifier_core::verify_count_change(before_count, after_count, 1, 6) {
+                    dk_unifier_core::CountVerification::Verified => "count_verified",
+                    dk_unifier_core::CountVerification::Unavailable => "count_unavailable",
+                    dk_unifier_core::CountVerification::Unexpected => "count_unexpected",
+                };
+                // The pairing event remains real even if the follow-up read
+                // fails. Never suggest a blind retry that could add another device.
+                emit(serde_json::json!({"event":"paired","slot":s,"verification":verification,
+                    "before_count":before_count,"after_count":after_count}));
+                ExitCode::SUCCESS
+            }
             (Err(e), _) => { emit(serde_json::json!({"event":"error","message":e.to_string()})); ExitCode::FAILURE }
             _ => { eprintln!("Pairing ended without a confirmed slot"); ExitCode::FAILURE }
         }
@@ -178,6 +196,9 @@ fn unpair() -> ExitCode {
         if same.len() != 1 || same[0].product_id != pid || same[0].family != ReceiverFamily::Unifying {
             eprintln!("Receiver missing or ambiguous"); return ExitCode::FAILURE;
         }
+        let Some(before_count) = receiver_status::selected_count(pid, &uid).await else {
+            eprintln!("Cannot verify receiver pairing count. No removal requested."); return ExitCode::FAILURE;
+        };
         let before = match tokio::time::timeout(std::time::Duration::from_secs(45), openlogi_hid::enumerate()).await {
             Ok(Ok(r)) => r, _ => { eprintln!("Cannot verify current paired devices"); return ExitCode::FAILURE; }
         };
@@ -185,6 +206,13 @@ fn unpair() -> ExitCode {
         if groups.len() != 1 || groups[0].paired.iter().filter(|d| d.slot == slot).count() != 1 ||
             !groups[0].paired.iter().any(|d| d.slot == slot && d.online && d.wpid == Some(wpid) && d.codename.as_deref() == Some(name.as_str())) {
             eprintln!("Selected device changed, is offline, or cannot be identified. Refresh and try again."); return ExitCode::FAILURE;
+        }
+        let unique_slots: std::collections::BTreeSet<_> = groups[0].paired.iter().map(|d| d.slot).collect();
+        if unique_slots.len() != usize::from(before_count) || groups[0].paired.len() != unique_slots.len() || unique_slots.iter().any(|s| !(1..=6).contains(s)) {
+            eprintln!("Incomplete or inconsistent device list. No removal requested; wake paired devices and refresh."); return ExitCode::FAILURE;
+        }
+        if receiver_status::selected_count(pid, &uid).await != Some(before_count) {
+            eprintln!("Receiver count changed before removal. Refresh; no removal requested."); return ExitCode::FAILURE;
         }
         let other_slots: Vec<_> = groups[0].paired.iter().filter(|d| d.slot != slot).map(|d| (d.slot, d.wpid, d.codename.clone(), d.model_info.as_ref().map(|m| m.unit_id))).collect();
         let route = DeviceRoute::Unifying { receiver_uid: uid.clone(), slot };
@@ -203,7 +231,11 @@ fn unpair() -> ExitCode {
                 (unit.is_none() || d.model_info.as_ref().map(|m| m.unit_id) == *unit))) {
             eprintln!("Removal requested, but slot state could not be verified. Refresh before retrying."); return ExitCode::FAILURE;
         }
-        println!("{}", serde_json::json!({"event":"unpaired","slot":slot}));
+        let after_count = receiver_status::selected_count(pid, &uid).await;
+        if dk_unifier_core::verify_count_change(Some(before_count), after_count, -1, 6) != dk_unifier_core::CountVerification::Verified {
+            eprintln!("Removal requested, but persistent pairing count could not be verified. Refresh Advanced; do not repeat blindly."); return ExitCode::FAILURE;
+        }
+        println!("{}", serde_json::json!({"event":"unpaired","slot":slot,"before_count":before_count,"after_count":after_count}));
         ExitCode::SUCCESS
     })
 }

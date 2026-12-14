@@ -11,12 +11,13 @@
 | 0.2.5 | Model-specific capacity, full receiver preflight, detailed offline inventory, stronger post-unpair identity verification |
 | 0.2.6 | Read-only local health reports, full-receiver GUI guard, ambiguous identity rejection and report privacy tests |
 | 0.2.7 | Native receiver register status, firmware/bootloader reads, receiver-reported counts, stored offline identities, parser and merge tests |
+| 0.2.8 | Selected-receiver persistent count verification, guarded unpair preflight and postflight, mobile SDK architecture |
 | 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |
 | 0.6 | Nano and LIGHTSPEED model-specific validation |
 | 0.7 | Dell Universal and additional brand adapters |
-| 0.8 | Windows/macOS validation, BSD/mobile feasibility, Bluetooth |
+| 0.8 | Windows/macOS validation, Android-first USB Host SDK, secondary iOS feasibility, BSD and Bluetooth |
 | 0.9 | Media Window Toolbox integration, signed standalone packaging, offline runtime |
 | 1.0 | Verified supported hardware/platform matrix, release acceptance |
 

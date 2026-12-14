@@ -276,11 +276,12 @@ class Wizard:
                 for line in p.stdout:
                     msg = json.loads(line)
                     if msg.get("event") == "searching": self.events.put(("searching", None))
-                    elif msg.get("event") == "paired": paired = msg.get("slot")
+                    elif msg.get("event") == "verifying": self.events.put(("verifying", None))
+                    elif msg.get("event") == "paired": paired = msg
                     elif msg.get("event") == "error": error = msg.get("message")
                 code = p.wait()
                 reader.join(timeout=1)
-                if code or not isinstance(paired, int):
+                if code or not isinstance(paired, dict) or type(paired.get("slot")) is not int:
                     raise RuntimeError(error or "".join(errs).strip() or "Pairing was not confirmed.")
                 self.events.put(("paired", paired))
             except Exception as e:
@@ -314,10 +315,19 @@ class Wizard:
         else:
             self.root.destroy()
 
-    def test_device(self, slot):
+    def test_device(self, result):
+        slot = result["slot"]
         self.slot = slot
         self.page = "test"
         self.clear("Test your device", "The receiver confirmed pairing in slot %d. Move your new mouse or type in the box using your new keyboard. Does it work?" % slot)
+        verification = result.get("verification")
+        if verification == "count_verified":
+            note = "Persistent receiver count increased by one."
+        elif verification == "count_unexpected":
+            note = "Receiver count did not increase as expected. Check Advanced before adding another device."
+        else:
+            note = "Persistent pairing count could not be verified. Check Advanced before retrying."
+        ttk.Label(self.body, text=note, wraplength=530).pack(anchor="w", pady=(0, 5))
         ttk.Entry(self.body).pack(fill="x", pady=(0, 8))
         self.works = tk.StringVar(value="")
         def selected():
@@ -432,7 +442,7 @@ class Wizard:
         def work():
             try:
                 args = [engine_path(), "unpair", str(r["product_id"]), r["unique_id"], str(d["slot"]), str(d["wpid"]), d["codename"], "--confirm"]
-                p = subprocess.run(args, capture_output=True, text=True, timeout=120, **engine_options())
+                p = subprocess.run(args, capture_output=True, text=True, timeout=180, **engine_options())
                 if p.returncode: raise RuntimeError(p.stderr.strip() or "Removal could not be verified. Refresh Advanced before retrying.")
                 self.events.put(("unpaired", name))
             except Exception as e: self.events.put(("unpair_error", str(e)))
@@ -449,6 +459,10 @@ class Wizard:
                     if not self.cancel_requested:
                         self.status.set("Switch your device ON now.")
                         self.deadline = time.monotonic() + 30
+                elif event == "verifying":
+                    self.deadline = None
+                    self.countdown.set("")
+                    self.status.set("Pairing reported. Checking persistent receiver count...")
                 else:
                     self.busy = False
                     self.deadline = None

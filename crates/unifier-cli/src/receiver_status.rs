@@ -43,6 +43,30 @@ async fn firmware(channel: &HidppChannel) -> Value {
     json!({"version":format!("{a:02X}.{b:02X}"),"build":build,"bootloader":boot})
 }
 
+/// Read the persistent count only on the selected original Unifying receiver.
+/// No device-arrival trigger, notification edits or firmware reads are needed.
+/// A timeout or ambiguous identity yields None, not an invented count.
+pub async fn selected_count(pid: u16, uid: &str) -> Option<u8> {
+    if !matches!(pid, 0xc52b | 0xc532) || uid.trim().is_empty() { return None; }
+    tokio::time::timeout(Duration::from_secs(12), async {
+        let backend = openlogi_hid::host::backend();
+        let nodes = backend.enumerate_hidpp().await.ok()?;
+        let mut found = None;
+        let mut matching = 0usize;
+        for node in nodes.into_iter().filter(|n| n.vendor_id == 0x046d && n.product_id == pid) {
+            let Ok(Some(channel)) = backend.open_hidpp(&node).await else { continue; };
+            let Some(_phase) = lock_receiver_registers(&node.id, Duration::from_secs(2)).await else { continue; };
+            let Ok(receiver) = Receiver::new(channel) else { continue; };
+            let Ok(info) = receiver.get_receiver_info().await else { continue; };
+            if !info.serial_number.eq_ignore_ascii_case(uid) { continue; }
+            matching += 1;
+            if info.serial_number != uid || info.pairing_slots != 6 { continue; }
+            found = receiver.count_pairings().await.ok().filter(|c| *c <= 6);
+        }
+        if matching == 1 { found } else { None }
+    }).await.ok().flatten()
+}
+
 pub async fn read_all() -> Result<Vec<Value>, String> {
     let backend = openlogi_hid::host::backend();
     let nodes = backend.enumerate_hidpp().await.map_err(|e| e.to_string())?;

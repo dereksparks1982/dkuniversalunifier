@@ -29,6 +29,22 @@ pub fn observed_full(capacity: Option<u8>, slots: impl IntoIterator<Item = u8>) 
     max > 0 && (1..=max).all(|slot| slots.contains(&slot))
 }
 
+/// Receiver-side count corroboration, independent of the pairing notification.
+/// A missing count must never be interpreted as zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CountVerification { Verified, Unavailable, Unexpected }
+pub fn verify_count_change(before: Option<u8>, after: Option<u8>, delta: i8, capacity: u8) -> CountVerification {
+    match (before, after) {
+        (Some(b), Some(a)) if b <= capacity && a <= capacity => {
+            if i16::from(a) - i16::from(b) == i16::from(delta) { CountVerification::Verified }
+            else { CountVerification::Unexpected }
+        }
+        (Some(b), _) if b > capacity => CountVerification::Unexpected,
+        (_, Some(a)) if a > capacity => CountVerification::Unexpected,
+        _ => CountVerification::Unavailable,
+    }
+}
+
 impl Receiver {
     pub fn has_stable_identity(&self) -> bool {
         self.uid.as_ref().is_some_and(|uid| !uid.trim().is_empty())
@@ -86,6 +102,15 @@ mod tests {
         assert!(!observed_full(Some(6), [1, 1, 2, 3, 4, 5]));
         assert!(!observed_full(None, 1..=6));
         assert!(!observed_full(Some(6), [0, 1, 2, 3, 4, 5, 7]));
+    }
+    #[test] fn count_verification_is_conservative() {
+        use CountVerification::*;
+        assert_eq!(verify_count_change(Some(1), Some(2), 1, 6), Verified);
+        assert_eq!(verify_count_change(Some(2), Some(1), -1, 6), Verified);
+        assert_eq!(verify_count_change(Some(2), Some(2), 1, 6), Unexpected);
+        assert_eq!(verify_count_change(Some(2), Some(0), -1, 6), Unexpected);
+        assert_eq!(verify_count_change(None, Some(1), 1, 6), Unavailable);
+        assert_eq!(verify_count_change(Some(6), Some(7), 1, 6), Unexpected);
     }
     #[test] fn model_roundtrip() {
         let r = receiver();
