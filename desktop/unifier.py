@@ -7,7 +7,7 @@ import queue
 import subprocess
 import threading
 import time
-from receiver_model import receiver_choices, pairing_message, device_label
+from receiver_model import receiver_choices, pairing_message, device_label, battery_label
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -56,7 +56,7 @@ class Wizard:
         self.cancel_btn.pack(side="right", padx=3)
         self.next_btn = ttk.Button(footer, text="Next >", command=self.next)
         self.next_btn.pack(side="right", padx=3)
-        self.back_btn = ttk.Button(footer, text="< Back", command=self.welcome)
+        self.back_btn = ttk.Button(footer, text="< Back", command=self.back)
         self.back_btn.pack(side="right", padx=3)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(80, self.poll)
@@ -81,6 +81,13 @@ class Wizard:
         ttk.Label(self.body, text="Click Next to find your receiver.").pack(anchor="w", pady=10)
         self.controls(back=False)
 
+    def back(self):
+        if self.busy: return
+        if self.page == "prepare":
+            self.choose(self.receivers)
+        else:
+            self.welcome()
+
     def next(self):
         if self.busy: return
         if self.page == "welcome" or self.page == "retry":
@@ -90,12 +97,16 @@ class Wizard:
         elif self.page == "prepare":
             self.start_pair()
         elif self.page == "test":
-            if self.works.get() != "yes":
-                messagebox.showinfo("Test your device", "The receiver reported a pairing, but you have not confirmed the device works. Try it again or close the wizard. Existing pairings are not removed.")
+            if self.works.get() == "no":
+                self.page = "retry"
+                self.clear("Try again", "The receiver reported a pairing, but the device did not pass your test. Check Advanced to see the current pairings, or click Retry to find your receiver again. No device will be removed automatically.")
+                self.controls("Retry")
                 return
+            if self.works.get() != "yes": return
             self.page = "finish"
-            self.clear("Setup complete", "Your device is paired and you confirmed that it works. Click Finish to close DK Universal Unifier.")
-            self.controls("Finish", back=False, advanced=False)
+            self.clear("Setup complete", "Your device is paired and you confirmed that it works. Click Finish to close DK Universal Unifier, or add another compatible device.")
+            ttk.Button(self.body, text="Pair Another Device...", command=self.scan).pack(anchor="w", pady=8)
+            self.controls("Finish", back=False, advanced=True)
         elif self.page == "finish":
             self.root.destroy()
 
@@ -144,8 +155,13 @@ class Wizard:
             self.controls("Retry")
             return
         self.clear("Select your receiver", "Select the receiver you wish to use. Only the selected receiver will be opened for pairing.")
-        self.choice = tk.Listbox(self.body, height=5, exportselection=False)
-        self.choice.pack(fill="x")
+        choices = ttk.Frame(self.body)
+        choices.pack(fill="x")
+        self.choice = tk.Listbox(choices, height=5, exportselection=False)
+        self.choice.pack(side="top", fill="x")
+        scroll = ttk.Scrollbar(choices, orient="horizontal", command=self.choice.xview)
+        scroll.pack(fill="x")
+        self.choice.configure(xscrollcommand=scroll.set)
         for r in self.receivers:
             self.choice.insert("end", r["label"])
         if len(self.receivers) == 1:
@@ -180,6 +196,7 @@ class Wizard:
         def work():
             paired = None
             error = None
+            p = None
             try:
                 # stdin remains open until cancellation, including when the GUI closes.
                 p = subprocess.Popen([engine_path(), "pair", str(r["product_id"]), r["uid"], "--confirm"],
@@ -202,6 +219,14 @@ class Wizard:
                     raise RuntimeError(error or "".join(errs).strip() or "Pairing was not confirmed.")
                 self.events.put(("paired", paired))
             except Exception as e:
+                if p is not None and p.poll() is None:
+                    # Cooperatively close the pairing session even on malformed output.
+                    try: p.stdin.close()
+                    except (OSError, ValueError): pass
+                    # Continue draining output while the engine restores receiver state.
+                    try: p.stdout.read()
+                    except (OSError, ValueError): pass
+                    p.wait()
                 self.events.put(("pair_error", str(e)))
         threading.Thread(target=work, daemon=True).start()
 
@@ -230,9 +255,11 @@ class Wizard:
         self.clear("Test your device", "The receiver confirmed pairing in slot %d. Move your new mouse or type in the box using your new keyboard. Does it work?" % slot)
         ttk.Entry(self.body).pack(fill="x", pady=(0, 8))
         self.works = tk.StringVar(value="")
-        ttk.Radiobutton(self.body, text="Yes, the device is working", variable=self.works, value="yes").pack(anchor="w")
-        ttk.Radiobutton(self.body, text="No, not yet", variable=self.works, value="no").pack(anchor="w")
-        self.controls(back=False, advanced=False)
+        def selected():
+            self.next_btn.configure(state="normal", text="Retry >" if self.works.get() == "no" else "Next >")
+        ttk.Radiobutton(self.body, text="Yes, the device is working", variable=self.works, value="yes", command=selected).pack(anchor="w")
+        ttk.Radiobutton(self.body, text="No, not yet", variable=self.works, value="no", command=selected).pack(anchor="w")
+        self.controls(enabled=False, back=False, advanced=False)
 
     def advanced(self):
         if self.busy: return
@@ -251,17 +278,21 @@ class Wizard:
         pane.add(detail, weight=1)
         values = {}
         targets = {}
+        receiver_count = 0
         for item in data:
             r = item.get("receiver", {})
-            node = tree.insert("", "end", text=r.get("name") or "Receiver", open=True)
-            values[node] = "Product ID: %04X\nReceiver ID: %s" % (r.get("product_id", 0), r.get("unique_id") or "Unavailable")
+            receiver_count += 1
+            node = tree.insert("", "end", text="%s (%s)" % (r.get("name") or "Receiver", r.get("unique_id") or receiver_count), open=True)
+            paired = item.get("paired", [])
+            values[node] = "Product ID: %04X\nReceiver ID: %s\nReported devices: %d" % (r.get("product_id", 0), r.get("unique_id") or "Unavailable", len(paired))
+            if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532):
+                values[node] += "\nMaximum capacity: 6 devices"
             for d in item.get("paired", []):
                 name = device_label(d)
                 child = tree.insert(node, "end", text=name)
                 if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532) and r.get("unique_id") and d.get("online") and isinstance(d.get("wpid"), int) and isinstance(d.get("slot"), int) and d.get("codename"):
                     targets[child] = (r, d)
-                b = (d.get("battery") or {}).get("percentage")
-                values[child] = "%s\nSlot: %s\nStatus: %s\nBattery: %s" % (name, d.get("slot"), "Online" if d.get("online") else "Offline", str(b) + "%" if b is not None else "Unavailable")
+                values[child] = "%s\nSlot: %s\nStatus: %s\nBattery: %s" % (name, d.get("slot"), "Online" if d.get("online") else "Offline", battery_label(d))
         def select(_=None):
             detail.configure(state="normal")
             detail.delete("1.0", "end")
@@ -272,6 +303,7 @@ class Wizard:
         actions = ttk.Frame(self.body)
         actions.pack(fill="x", pady=5)
         ttk.Button(actions, text="Refresh", command=self.advanced).pack(side="left")
+        ttk.Button(actions, text="Pair device...", command=self.scan).pack(side="left", padx=5)
         remove = ttk.Button(actions, text="Unpair device...", state="disabled", command=lambda: self.remove_device(targets.get(tree.selection()[0]) if tree.selection() else None))
         remove.pack(side="right")
         tree.bind("<<TreeviewSelect>>", select)

@@ -1,9 +1,11 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.2.1** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.2.2** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Media Window Toolbox will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
+
+The classic wizard supports explicit failed-device-test retry, pairing another device, and Advanced pairing entry. See [Unifying parity checklist](docs/UNIFYING-PARITY.md).
 
 ## Developer entry points
 - On Linux, if access is denied, run `sh packaging/linux/enable-receiver-access.sh` once as your regular user.

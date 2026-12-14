@@ -34,3 +34,13 @@ def pairing_message(error):
     if "cancelled" in e:
         return "Pairing was cancelled. Check Advanced if you are unsure whether a device connected."
     return error
+
+def battery_label(device):
+    battery = device.get("battery") or {}
+    percentage = battery.get("percentage")
+    if isinstance(percentage, (int, float)) and not isinstance(percentage, bool) and 0 <= percentage <= 100:
+        return "%s%%" % percentage
+    level = battery.get("level")
+    if isinstance(level, str) and level.lower() not in ("unknown", ""):
+        return level.replace("_", " ").capitalize()
+    return "Unavailable"

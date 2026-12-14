@@ -1,5 +1,5 @@
 import unittest
-from receiver_model import receiver_choices, pairing_message
+from receiver_model import receiver_choices, pairing_message, battery_label
 
 class ReceiverTests(unittest.TestCase):
     def test_two_receivers(self):
@@ -16,5 +16,11 @@ class ReceiverTests(unittest.TestCase):
         self.assertIn("switch it on",pairing_message("receiver reported pairing error 0x01"))
     def test_permissions(self):
         self.assertIn("Do not run",pairing_message("Permission denied (os error 13)"))
+
+    def test_battery_reports_level_when_percentage_missing(self):
+        self.assertEqual(battery_label({"battery":{"percentage":None,"level":"full"}}), "Full")
+        self.assertEqual(battery_label({"battery":{"percentage":0,"level":"critical"}}), "0%")
+        self.assertEqual(battery_label({"battery":None}), "Unavailable")
+        self.assertEqual(battery_label({"battery":{"level":"unknown"}}), "Unavailable")
 
 if __name__ == "__main__": unittest.main()
