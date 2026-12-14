@@ -5,32 +5,42 @@ def device_label(device):
 
 def receiver_choices(receivers, inventory):
     result = []
+    identities = {}
+    for r in receivers:
+        uid = r.get("uid")
+        if isinstance(uid, str) and uid.strip():
+            key = uid.strip().casefold()
+            identities[key] = identities.get(key, 0) + 1
     for r in receivers:
         if r.get("protocol") != "logitech_unifying" or not isinstance(r.get("uid"), str) or not r["uid"].strip():
             continue
+        if identities[r["uid"].strip().casefold()] != 1:
+            continue
         matches = [g for g in (inventory or []) if g.get("receiver", {}).get("unique_id") == r["uid"] and g.get("receiver", {}).get("product_id") == r["product_id"]]
+        full = False
         if len(matches) == 1:
             devices = matches[0].get("paired", [])
+            full = r["product_id"] in (0xc52b, 0xc532) and set(range(1, 7)).issubset({d["slot"] for d in devices if type(d.get("slot")) is int})
             names = ", ".join(device_label(d) for d in devices) or "No devices reported"
             summary = slot_summary(r["product_id"], devices)
         else:
             names, summary = "Device list unavailable", "Slots unknown"
-        result.append(dict(r, label="%s | %s | %s" % (names, r["uid"], summary)))
+        result.append(dict(r, full=full, label="%s | %s | %s" % (names, r["uid"], summary)))
     return result
 
 def pairing_message(error):
     e = error.lower()
     if "permission denied" in e or "os error 13" in e:
         return "This computer has not granted access to the receiver. On Linux, choose Enable Receiver Access or run the included permission helper, then reconnect the receiver and retry. Do not run the wizard as root."
+    if "pairing error 0x06" in e:
+        return "The receiver reported a connection sequence timeout. Keep the device close and retry."
     if "timed out" in e or "pairing error 0x01" in e:
         return "The receiver did not confirm a new pairing. Switch the device off, disconnect its old receiver if moving it, and retry. Wait for the instruction to switch it on. Check Advanced before repeating a pairing."
     if "pairing error 0x02" in e:
         return "The receiver reported an unsupported device. Check the wireless protocol and device model."
     if "pairing error 0x03" in e or "no free pairing slot" in e:
         return "The receiver reports no available pairing capacity. Check Advanced. No existing device will be removed automatically."
-    if "pairing error 0x06" in e:
-        return "The receiver reported a connection sequence timeout. Keep the device close and retry."
-    if "cancelled" in e:
+    if "cancelled" in e or "canceled" in e:
         return "Pairing was cancelled. Check Advanced if you are unsure whether a device connected."
     return error
 

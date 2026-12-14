@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/unifier-core", "crates/unifier-cli"]
 
 [workspace.package]
-version = "0.2.5"
+version = "0.2.6"
 edition = "2021"
 repository = "https://github.com/dereksparks1982/dkuniversalunifier"
 

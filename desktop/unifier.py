@@ -4,6 +4,8 @@ import json
 import os
 import sys
 import shutil
+import platform
+from health_report import build_health_report
 from pathlib import Path
 import queue
 import subprocess
@@ -11,7 +13,7 @@ import threading
 import time
 from receiver_model import receiver_choices, pairing_message, device_label, battery_label, receiver_details, device_details
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 
 ROOT = Path(__file__).resolve().parent.parent
 FROZEN = getattr(sys, "frozen", False)
@@ -218,14 +220,21 @@ class Wizard:
             self.choice.insert("end", r["label"])
         if len(self.receivers) == 1:
             self.choice.selection_set(0)
-        self.controls(enabled=len(self.receivers) == 1)
-        self.choice.bind("<<ListboxSelect>>", lambda _: self.next_btn.configure(state="normal" if self.choice.curselection() else "disabled"))
+        self.controls(enabled=False)
+        self.choice.bind("<<ListboxSelect>>", self.receiver_selection_changed)
+        self.receiver_selection_changed()
         ttk.Label(self.body, text="To move a device, disconnect its original receiver first.", wraplength=540).pack(anchor="w", pady=8)
+
+    def receiver_selection_changed(self, _=None):
+        selection = self.choice.curselection()
+        allowed = bool(selection) and not self.receivers[selection[0]].get("full")
+        self.next_btn.configure(state="normal" if allowed else "disabled")
 
     def prepare_pair(self):
         selection = self.choice.curselection()
         if not selection: return
         self.selected = self.receivers[selection[0]]
+        if self.selected.get("full"): return
         self.page = "prepare"
         self.clear("Prepare your device", "Switch the device you want to add OFF. Leave the selected receiver connected. If moving from another receiver, unplug the original receiver first. Keep another working input device available.")
         ttk.Label(self.body, text=self.selected["label"], wraplength=540).pack(anchor="w", pady=8)
@@ -322,6 +331,7 @@ class Wizard:
 
     def show_inventory(self, data):
         self.clear("Advanced receiver management", "Select a receiver or device to inspect its reported details.")
+        self.inventory_snapshot = data
         pane = ttk.Panedwindow(self.body, orient="horizontal")
         pane.pack(fill="both", expand=True)
         tree = ttk.Treeview(pane, show="tree", selectmode="browse", height=6)
@@ -354,12 +364,42 @@ class Wizard:
         actions.pack(fill="x", pady=5)
         ttk.Button(actions, text="Refresh", command=self.advanced).pack(side="left")
         ttk.Button(actions, text="Pair device...", command=self.scan).pack(side="left", padx=5)
+        ttk.Button(actions, text="Health report...", command=self.health_report).pack(side="left", padx=5)
         remove = ttk.Button(actions, text="Unpair device...", state="disabled", command=lambda: self.remove_device(targets.get(tree.selection()[0]) if tree.selection() else None))
         remove.pack(side="right")
         tree.bind("<<TreeviewSelect>>", select)
         if tree.get_children(): tree.selection_set(tree.get_children()[0])
         select()
         self.controls(enabled=False, back=True, advanced=False)
+
+    def health_report(self):
+        if self.busy: return
+        try:
+            version = engine_version()
+        except Exception:
+            version = "Unavailable"
+        report = build_health_report(self.inventory_snapshot, version, platform.system(), platform.machine())
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Receiver health report")
+        dialog.geometry("650x440")
+        dialog.transient(self.root)
+        text = tk.Text(dialog, wrap="word", padx=10, pady=10)
+        text.pack(fill="both", expand=True)
+        text.insert("1.0", report)
+        text.configure(state="disabled")
+        footer = ttk.Frame(dialog, padding=8)
+        footer.pack(fill="x")
+        def copy():
+            dialog.clipboard_clear()
+            dialog.clipboard_append(report)
+        def save():
+            name = filedialog.asksaveasfilename(parent=dialog, defaultextension=".txt", initialfile="DK-receiver-health.txt", filetypes=[("Text report", "*.txt")])
+            if name:
+                try: Path(name).write_text(report, encoding="utf-8")
+                except OSError as e: messagebox.showerror("Save report", str(e), parent=dialog)
+        ttk.Button(footer, text="Copy", command=copy).pack(side="left")
+        ttk.Button(footer, text="Save...", command=save).pack(side="left", padx=5)
+        ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right")
 
     def remove_device(self, target):
         if self.busy or not target: return

@@ -88,8 +88,8 @@ fn pair() -> ExitCode {
             Ok(Ok(r)) => r,
             _ => { eprintln!("Cannot verify selected receiver"); return ExitCode::FAILURE; }
         };
-        let matches: Vec<_> = found.iter().filter(|r| r.product_id == pid && r.uid.as_deref() == Some(uid.as_str()) && r.family == ReceiverFamily::Unifying).collect();
-        if matches.len() != 1 { eprintln!("Selected Unifying receiver missing or ambiguous"); return ExitCode::FAILURE; }
+        let matches: Vec<_> = found.iter().filter(|r| r.uid.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(&uid))).collect();
+        if matches.len() != 1 || matches[0].product_id != pid || matches[0].family != ReceiverFamily::Unifying || matches[0].uid.as_deref() != Some(uid.as_str()) { eprintln!("Selected Unifying receiver missing or ambiguous"); return ExitCode::FAILURE; }
         let receiver = Receiver { vendor_id: 0x046d, product_id: pid, uid: Some(uid.clone()), protocol: Protocol::LogitechUnifying, capacity: dk_unifier_core::known_capacity(0x046d, pid) };
         if let Err(e) = validate_operation(&receiver, &Operation::Pair, true) { eprintln!("{e}"); return ExitCode::FAILURE; }
         // A positive full-slot observation prevents an unnecessary pairing session.

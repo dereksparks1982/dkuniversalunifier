@@ -36,4 +36,14 @@ class ReceiverTests(unittest.TestCase):
     def test_receiver_firmware_unknown(self):
         self.assertIn("Firmware version: Not yet available",receiver_details({"vendor_id":1133,"product_id":0xc52b},[]))
 
+    def test_duplicate_receiver_identity_rejected(self):
+        a = dict(protocol="logitech_unifying", uid="AB", product_id=0xc52b)
+        b = dict(a, uid="ab")
+        self.assertEqual(receiver_choices([a,b],[]), [])
+    def test_full_receiver_flag(self):
+        r = dict(protocol="logitech_unifying", uid="A", product_id=0xc52b)
+        inv = [{"receiver":{"unique_id":"A","product_id":0xc52b},"paired":[{"slot":s} for s in range(1,7)]}]
+        self.assertTrue(receiver_choices([r],inv)[0]["full"])
+        self.assertFalse(receiver_choices([r],None)[0]["full"])
+
 if __name__ == "__main__": unittest.main()
