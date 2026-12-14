@@ -1,0 +1,111 @@
+name: Native tester packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/native-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: native-test-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: rustup update stable
+      - run: rustup default stable
+      - run: python -m pip install -r packaging/requirements-build.txt
+      - run: python packaging/build_portable.py
+      - run: python packaging/windows_test_zip.py dist/native/windows-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-test
+          path: dist/test/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-windows-x86_64
+          path: dist/*windows-x86_64.tar.gz
+          if-no-files-found: error
+  other-native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x86_64
+            python-arch: x64
+          - runner: macos-15-intel
+            target: macos-x86_64
+            python-arch: x64
+          - runner: macos-15
+            target: macos-arm64
+            python-arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.python-arch }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+      - run: rustup update stable
+      - run: rustup default stable
+      - run: python -m pip install -r packaging/requirements-build.txt
+      - run: python packaging/build_portable.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.target }}
+          path: dist/*${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+  publish-windows-test:
+    needs: windows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-test
+          path: test
+      - name: Publish experimental Windows tester asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION | tr -d '\r\n')
+          tag="v${version}-test-${GITHUB_SHA:0:7}"
+          gh release create "$tag" test/* --target "$GITHUB_SHA" --prerelease --title "DK Universal Unifier $version - hardware test" --notes "Experimental Windows tester package. Native smoke tests passed; physical receiver testing is still outstanding. Extract the entire ZIP. Universal archive is added only if every required platform builds successfully."
+  universal:
+    needs: [windows, other-native, publish-windows-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: transfers
+          merge-multiple: true
+      - name: Assemble native stages
+        run: |
+          mkdir stages
+          for archive in transfers/*.tar.gz; do tar -xzf "$archive" -C stages; done
+          python packaging/universal_bundle.py stages/* --output dist
+      - name: Attach universal tester archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION | tr -d '\r\n')
+          tag="v${version}-test-${GITHUB_SHA:0:7}"
+          gh release upload "$tag" dist/*Universal.zip dist/*Universal.zip.sha256

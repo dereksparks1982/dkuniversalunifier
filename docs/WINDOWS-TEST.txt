@@ -1,0 +1,18 @@
+DK UNIVERSAL UNIFIER - WINDOWS HARDWARE TEST
+This is an experimental build, not a stable release.
+
+1. Extract the entire Windows test ZIP into a folder.
+2. Open DKUniversalUnifier.exe. Keep dkunifier.exe and the _internal folder beside it.
+3. Connect an original Logitech Unifying receiver. Check Advanced and confirm
+   the receiver and existing devices are shown. Do not remove existing pairings
+   during the first test.
+4. If you have a spare compatible device and a backup keyboard/mouse, try the
+   normal pairing wizard. Confirm the new device works.
+5. Record Windows version, receiver model, what worked and any error.
+   The optional Health report omits device serial numbers.
+6. Bolt is experimental; leave it disabled for the first test.
+
+No Python, Rust, Logitech utility or account is needed at runtime if the
+bundle is complete. Windows may warn about an unsigned test executable.
+Do not disable security protections. Verify the source and SHA-256 checksum.
+Do not test on your only working keyboard/mouse.

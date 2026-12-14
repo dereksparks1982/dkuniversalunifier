@@ -8,6 +8,7 @@ import platform
 import re
 import stat
 import zipfile
+from native_format import check_native
 
 MANIFEST = "NATIVE-MANIFEST.json"
 # First release target matrix. ARM64 Windows and Linux can be staged and
@@ -70,6 +71,9 @@ def write_manifest(root, target, version, commit):
     for entry in (launcher(target), engine(target)):
         if not (root / entry).is_file():
             raise ValueError("Missing native executable: " + entry)
+        check_native(root / entry, target)
+        if not target.startswith("windows-") and not ((root / entry).stat().st_mode & 0o111):
+            raise ValueError("Missing executable permission: " + entry)
     data = {"schema":1,"target":target,"version":version,"commit":commit,"files":file_records(root)}
     (root / MANIFEST).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
@@ -84,6 +88,9 @@ def validate_stage(root):
     for entry in (launcher(data["target"]), engine(data["target"])):
         if not (root / entry).is_file():
             raise ValueError("Native stage missing executable: " + entry)
+        check_native(root / entry, data["target"])
+        if not data["target"].startswith("windows-") and not ((root / entry).stat().st_mode & 0o111):
+            raise ValueError("Missing executable permission: " + entry)
     return data
 
 def add_entry(z, path, name):

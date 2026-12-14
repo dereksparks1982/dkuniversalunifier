@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/unifier-core", "crates/unifier-cli"]
 
 [workspace.package]
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 repository = "https://github.com/dereksparks1982/dkuniversalunifier"
 
@@ -11,6 +11,6 @@ repository = "https://github.com/dereksparks1982/dkuniversalunifier"
 dk-unifier-core = { path = "crates/unifier-core" }
 openlogi-hid = { git = "https://github.com/AprilNEA/OpenLogi.git", rev = "6b64b209868fa2aa52d3ecbf0236407bdbd591f2" }
 openlogi-hidpp = { git = "https://github.com/AprilNEA/OpenLogi.git", rev = "6b64b209868fa2aa52d3ecbf0236407bdbd591f2" }
-tokio = { version = "1", features = ["rt", "macros", "time"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

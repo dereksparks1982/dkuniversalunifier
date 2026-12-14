@@ -63,6 +63,7 @@ def main():
         bundle = tmp / "dist" / NAME
         if system == "darwin":
             mac_app = tmp / "dist" / (NAME + ".app")
+            bundle = tmp / "native-stage"
             bundle.mkdir()
             shutil.move(str(mac_app), str(bundle / mac_app.name))
             native_dir = bundle / mac_app.name / "Contents" / "MacOS"
@@ -87,7 +88,10 @@ def main():
             run(["codesign", "--force", "--deep", "--sign", "-", bundle / (NAME + ".app")])
             run(["codesign", "--verify", "--deep", "--strict", bundle / (NAME + ".app")])
         run([native_dir / app, "--self-test"], timeout=60)
-        run([native_dir / engine, "--version"], timeout=15)
+        actual = run([native_dir / engine, "--version"], timeout=15, capture_output=True, text=True).stdout.strip()
+        if actual != expected: raise RuntimeError("Bundled engine version mismatch")
+        if system == "windows":
+            shutil.copy2(ROOT / "docs" / "WINDOWS-TEST.txt", bundle / "START-HERE.txt")
         write_manifest(bundle, target, version, source_commit)
         stage = dist / "native" / target
         stage.parent.mkdir(parents=True, exist_ok=True)

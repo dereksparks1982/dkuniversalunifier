@@ -15,6 +15,7 @@
 | 0.2.9 | Foreground-only connection monitor, stale snapshot removal guard, complete workspace and packaging test gates |
 | 0.3.0 | Stored serial identity, experimental guarded offline removal, original icon and optional Linux desktop entry |
 | 0.3.1 | Experimental c548 Bolt discovery, explicit selection, keyboard/pointer authentication and scoped Linux access |
+| 0.3.2 | Native build workflow for four desktop targets, Windows hardware tester prerelease, native binary format checks |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |
