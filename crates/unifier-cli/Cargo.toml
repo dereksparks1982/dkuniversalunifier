@@ -1,0 +1,16 @@
+[package]
+name = "dk-unifier-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "dkunifier"
+path = "src/main.rs"
+
+[dependencies]
+dk-unifier-core.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+openlogi-hid.workspace = true
+tokio.workspace = true

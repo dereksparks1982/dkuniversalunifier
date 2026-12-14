@@ -1,0 +1,16 @@
+# Roadmap
+
+| Version | Deliverable |
+| --- | --- |
+| 0.1.0 | Shared core, pinned upstream receiver API, discovery CLI, project documentation |
+| 0.2 | Unifying pairing/unpairing, enumeration, cancellable session, physical Linux validation |
+| 0.3 | Standalone GUI with accessible guided pairing, stable receiver selection |
+| 0.4 | Battery and supported device settings |
+| 0.5 | Bolt pairing, passkey workflow |
+| 0.6 | Nano and LIGHTSPEED model-specific validation |
+| 0.7 | Dell Universal and additional brand adapters |
+| 0.8 | Windows/macOS validation, BSD/mobile feasibility, Bluetooth |
+| 0.9 | Media Window Toolbox integration, signed standalone packaging, offline runtime |
+| 1.0 | Verified supported hardware/platform matrix, release acceptance |
+
+Only verified combinations may be described as supported. Different radio families cannot be made interoperable by software alone. One main branch; version each build. No automatic updates, accounts, telemetry, or mandatory background services.
