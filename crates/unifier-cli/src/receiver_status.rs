@@ -4,7 +4,7 @@
 //! against Solaar documentation/implementation; no Solaar code is linked.
 use std::{sync::Arc, time::Duration};
 use openlogi_hid::host_lock::lock_receiver_registers;
-use openlogi_hidpp::{channel::HidppChannel, receiver::unifying::Receiver};
+use hidpp::{channel::HidppChannel, receiver::unifying::Receiver};
 use serde_json::{json, Value};
 
 const INDEX: u8 = 0xff;

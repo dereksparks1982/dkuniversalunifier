@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.3.2** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.3.3** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Media Window Toolbox will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -20,6 +20,8 @@ Stored device serials are now read from extended pairing records. A strictly gua
 Experimental Bolt pairing uses the same standalone engine, with explicit nearby-device selection and keyboard or pointer authentication. No automatic device selection. See [Bolt development](docs/BOLT.md).
 
 Windows hardware testers: use the experimental Windows x64 ZIP from GitHub Releases only after the native build succeeds. Extract all files; open DKUniversalUnifier.exe. The completed distribution remains a single universal archive.
+
+Advanced now includes a read-only [Firmware Centre](docs/FIRMWARE-CENTRE.md). It reports inferred compatibility without authorizing any firmware write. A pinned fwupd reference checkout is optional for developers.
 
 ## Developer entry points
 - `cargo run -p dk-unifier-cli -- usb-presence` — enumerate receiver HID nodes without opening them; local node identities are not included in health exports.

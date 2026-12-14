@@ -6,6 +6,7 @@ import sys
 import shutil
 import platform
 from health_report import build_health_report
+from firmware_model import report as firmware_report
 from bolt_model import passkey_instructions, selection_command
 from presence_monitor import PresenceState, presence_signature
 from pathlib import Path
@@ -497,12 +498,34 @@ class Wizard:
         self.remove_button = remove
         self.monitor_var = tk.BooleanVar(value=False)
         self.monitor_label = tk.StringVar(value="Connection monitoring off." if not self.presence.stale else "Snapshot may be outdated. Refresh before making changes.")
-        ttk.Checkbutton(self.body, text="Monitor receiver connections", variable=self.monitor_var, command=self.toggle_monitor).pack(anchor="w")
+        tools = ttk.Frame(self.body)
+        tools.pack(fill="x")
+        ttk.Button(tools, text="Firmware Centre...", command=self.firmware_centre).pack(side="right")
+        ttk.Checkbutton(tools, text="Monitor receiver connections", variable=self.monitor_var, command=self.toggle_monitor).pack(side="left")
         ttk.Label(self.body,textvariable=self.monitor_label,wraplength=530).pack(anchor="w")
         tree.bind("<<TreeviewSelect>>", select)
         if tree.get_children(): tree.selection_set(tree.get_children()[0])
         select()
         self.controls(enabled=False, back=True, advanced=False)
+
+    def firmware_centre(self):
+        if self.busy: return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("DK Firmware Centre")
+        dialog.geometry("650x440")
+        dialog.transient(self.root)
+        text = tk.Text(dialog, wrap="word", padx=10, pady=10)
+        text.pack(fill="both", expand=True)
+        report = firmware_report(self.inventory_snapshot, self.presence.stale or not self.monitor_enabled)
+        text.insert("1.0", report)
+        text.configure(state="disabled")
+        footer = ttk.Frame(dialog, padding=8)
+        footer.pack(fill="x")
+        def copy():
+            dialog.clipboard_clear()
+            dialog.clipboard_append(report)
+        ttk.Button(footer, text="Copy report", command=copy).pack(side="left")
+        ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right")
 
     def health_report(self):
         if self.busy: return

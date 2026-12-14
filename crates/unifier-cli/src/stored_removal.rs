@@ -3,7 +3,7 @@
 //! No GUI entry until hardware validation of the stored-record path.
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use openlogi_hid::host_lock::{lock_within, node_lock_name};
-use openlogi_hidpp::{channel::HidppChannel, receiver::unifying::Receiver};
+use hidpp::{channel::HidppChannel, receiver::unifying::Receiver};
 use crate::receiver_status::{parse_slot, stored_serial};
 
 type Slots = BTreeMap<u8,(u16,String)>;

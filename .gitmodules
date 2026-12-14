@@ -1,3 +1,7 @@
 [submodule "vendor/openlogi"]
 	path = vendor/openlogi
 	url = https://github.com/AprilNEA/OpenLogi.git
+
+[submodule "vendor/fwupd"]
+	path = vendor/fwupd
+	url = https://github.com/fwupd/fwupd.git

@@ -16,6 +16,7 @@
 | 0.3.0 | Stored serial identity, experimental guarded offline removal, original icon and optional Linux desktop entry |
 | 0.3.1 | Experimental c548 Bolt discovery, explicit selection, keyboard/pointer authentication and scoped Linux access |
 | 0.3.2 | Native build workflow for four desktop targets, Windows hardware tester prerelease, native binary format checks |
+| 0.3.3 | Read-only Firmware Centre, pinned fwupd reference, repair native compilation import and retry packaging |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |
@@ -48,4 +49,4 @@ Upstream candidates:
 
 Cross-platform: Linux first for firmware backend evaluation; Windows/macOS native equivalents only after backend and recovery validation. Android/iOS SDKs remain independent and must not imply raw firmware access. No app store requirement, no background services, no automatic updates, no unapproved third-party downloads at runtime.
 
-Status: documentation only. Firmware version reads already exist in source but are not new hardware-validated functionality. No firmware backend, custom image, conversion, or flash capability added by this roadmap change.
+Status: v0.3.3 adds read-only Firmware Centre presentation and a pinned upstream source reference; actual programming remains unavailable. Firmware version reads already exist in source but are not new hardware-validated functionality. No firmware backend, custom image, conversion, or flash capability added by this roadmap change.

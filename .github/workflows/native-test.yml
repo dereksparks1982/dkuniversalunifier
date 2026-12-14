@@ -1,4 +1,5 @@
 name: Native tester packages
+# v0.3.3: retry after correcting upstream hidpp crate import
 on:
   workflow_dispatch:
   push:
