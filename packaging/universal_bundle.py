@@ -30,7 +30,7 @@ def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
-def file_records(root):
+def file_records(root, target=None):
     root = root.resolve()
     records = []
     for parent, dirs, files in os.walk(root, followlinks=False):
@@ -46,7 +46,10 @@ def file_records(root):
                     raise ValueError("Unsafe or broken bundle symlink: " + rel)
                 records.append({"path":rel,"kind":"link","target":link})
             elif stat.S_ISREG(mode):
-                records.append({"path":rel,"kind":"file","sha256":digest(path),"executable":bool(mode & 0o111)})
+                # Windows has no POSIX execute bit. Normalize only Windows stages
+                # so their manifest survives transfer to the Unix assembler.
+                executable=False if target and target.startswith("windows-") else bool(mode & 0o111)
+                records.append({"path":rel,"kind":"file","sha256":digest(path),"executable":executable})
             elif not stat.S_ISDIR(mode):
                 raise ValueError("Unsupported bundle entry: " + rel)
     return sorted(records, key=lambda r:r["path"])
@@ -74,7 +77,7 @@ def write_manifest(root, target, version, commit):
         check_native(root / entry, target)
         if not target.startswith("windows-") and not ((root / entry).stat().st_mode & 0o111):
             raise ValueError("Missing executable permission: " + entry)
-    data = {"schema":1,"target":target,"version":version,"commit":commit,"files":file_records(root)}
+    data = {"schema":1,"target":target,"version":version,"commit":commit,"files":file_records(root,target)}
     (root / MANIFEST).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 def validate_stage(root):
@@ -83,7 +86,7 @@ def validate_stage(root):
         raise ValueError("Invalid native manifest: " + str(root))
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", data.get("version","")) or not re.fullmatch(r"[0-9a-f]{40}", data.get("commit","")):
         raise ValueError("Invalid native identity: " + str(root))
-    if data["files"] != file_records(root):
+    if data["files"] != file_records(root,data["target"]):
         raise ValueError("Native stage changed after build: " + str(root))
     for entry in (launcher(data["target"]), engine(data["target"])):
         if not (root / entry).is_file():

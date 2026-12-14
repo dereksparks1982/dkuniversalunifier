@@ -1,5 +1,5 @@
 name: Native tester packages
-# v0.3.8: test Unifying offline GUI management
+# v0.3.9: native icons and Windows transferable stage manifest
 on:
   workflow_dispatch:
   push:

@@ -22,6 +22,7 @@
 | 0.3.6 | Read-only Bolt stored inventory, capacity and count corroboration before/after pairing |
 | 0.3.7 | Bolt health report and capacity regression alignment |
 | 0.3.8 | Unifying offline GUI removal, selected receiver pairing, identity reconciliation and regression tests |
+| 0.3.9 | Finish Unifying source feature scope with native icon/metadata; normalize Windows archive permissions across build hosts |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |
@@ -35,7 +36,7 @@ Implement feasible features without requiring physical testing before developmen
 
 ## Firmware Centre and CrossLink (approved 2026-12-14)
 
-Development order: finish Unifying feature work, then Bolt, Nano, LIGHTSPEED, Dell and additional protocols. Firmware Centre/CrossLink follow protocol work; native packaging continues alongside. Initial target: spare Logitech Unifying C-U0007, actual chipset and bootloader to be confirmed by read-only inspection. Physical tests deferred until USB access is available. Never use the working keyboard/mouse receiver for experimental flashing.
+Development order: finish Unifying feature work, then complete Windows native tester packaging before Bolt, Nano, LIGHTSPEED, Dell and additional protocols. Firmware Centre/CrossLink follow protocol work; native packaging continues alongside. Initial target: spare Logitech Unifying C-U0007, actual chipset and bootloader to be confirmed by read-only inspection. Physical tests deferred until USB access is available. Never use the working keyboard/mouse receiver for experimental flashing.
 
 | Phase | Acceptance gate |
 | --- | --- |

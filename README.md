@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.3.8** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.3.9** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Arsenal within DK Media Window will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -26,6 +26,8 @@ Advanced now includes a read-only [Firmware Centre](docs/FIRMWARE-CENTRE.md). It
 Firmware Centre accepts existing fwupd diagnostic JSON exports without launching fwupd. See [DK Arsenal discovery contract](docs/ARSENAL.md).
 
 Experimental Bolt status now includes persistent count and stored device records, with conservative post-pair count verification. No new removal path. Hardware validation pending.
+
+Unifying feature scope is implemented in source; Windows tester packaging and physical validation remain outstanding. Native icons and version metadata are generated at build time.
 
 ## Developer entry points
 - `dkunifier capabilities` — versioned, hardware-free Arsenal discovery JSON.

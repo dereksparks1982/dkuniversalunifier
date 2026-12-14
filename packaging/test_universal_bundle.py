@@ -72,6 +72,13 @@ class UniversalTests(unittest.TestCase):
                 self.assertIn("dkunifier.exe",z.namelist())
             self.assertTrue(archive.with_suffix(".zip.sha256").is_file())
 
+    @unittest.skipIf(os.name == "nt", "POSIX permission simulation")
+    def test_windows_stage_portable_modes(self):
+        with tempfile.TemporaryDirectory() as d:
+            stage=self.make_stage(Path(d),"windows-x86_64")
+            (stage/engine("windows-x86_64")).chmod(0o644)
+            self.assertEqual(validate_stage(stage)["target"],"windows-x86_64")
+
     def test_windows_stage_tampering(self):
         with tempfile.TemporaryDirectory() as d:
             stage=self.make_stage(Path(d),"windows-x86_64")

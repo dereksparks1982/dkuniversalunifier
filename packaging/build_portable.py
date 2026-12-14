@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from universal_bundle import write_manifest, host_target
+from native_icons import create_icons, windows_version_info
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "DKUniversalUnifier"
@@ -61,9 +62,15 @@ def main():
     label = "DK-Universal-Unifier-" + version + "-" + target
     with tempfile.TemporaryDirectory(prefix="dk-unifier-build-") as temp:
         tmp = Path(temp)
+        icons = create_icons(tmp / "icons")
+        options = []
+        if system == "windows":
+            options = ["--icon", icons["ico"], "--version-file", windows_version_info(tmp/"version.txt",version)]
+        elif system == "darwin":
+            options = ["--icon", icons["icns"], "--osx-bundle-identifier", "org.dksoftworks.dkuniversalunifier"]
         run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir", "--windowed",
              "--name", NAME, "--distpath", tmp / "dist", "--workpath", tmp / "work",
-             "--specpath", tmp, ROOT / "desktop" / "unifier.py"])
+             "--specpath", tmp, *options, ROOT / "desktop" / "unifier.py"])
         bundle = tmp / "dist" / NAME
         if system == "darwin":
             mac_app = tmp / "dist" / (NAME + ".app")
@@ -76,6 +83,7 @@ def main():
         shutil.copy2(engine_src, native_dir / engine)
         shutil.copytree(ROOT / "third_party", bundle / "third_party")
         shutil.copytree(ROOT / "assets", bundle / "assets")
+        shutil.copy2(icons["png"], bundle / "assets" / "dkuniversalunifier.png")
         shutil.copy2(ROOT / "VERSION", bundle / "VERSION")
         (bundle / "ARSENAL-TOOL.json").write_text(json.dumps(descriptor, indent=2)+"\n", encoding="utf-8")
         shutil.copy2(ROOT / "docs" / "PORTABLE-TEST.md", bundle / "PORTABLE-TEST.md")
