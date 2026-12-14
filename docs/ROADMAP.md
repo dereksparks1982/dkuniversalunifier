@@ -26,3 +26,26 @@
 | 1.0 | Verified supported hardware/platform matrix, release acceptance |
 
 Only verified combinations may be described as supported. Different radio families cannot be made interoperable by software alone. One main branch; version each build. No automatic updates, accounts, telemetry, or mandatory background services.
+
+## Firmware Centre and CrossLink (approved 2026-12-14)
+
+Parallel development track; do not delay Unifying/Bolt acceptance or native desktop tester releases. Initial target: spare Logitech Unifying C-U0007, actual chipset and bootloader to be confirmed by read-only inspection. Physical tests deferred until USB access is available. Never use the working keyboard/mouse receiver for experimental flashing.
+
+| Phase | Acceptance gate |
+| --- | --- |
+| F1: Inventory | Read-only model, USB identity, firmware/bootloader, known chipset and signature policy. Distinguish observed facts from inferred compatibility; unknown is never treated as writable. |
+| F2: Upstream integration | Evaluate existing tools before rewriting; use a separately invoked, explicitly requested fwupd backend on supported systems where available, with no automatic updates or service installation. Audit per-file and dependency licenses, pin approved revisions, preserve notices and source obligations before redistribution. |
+| F3: Recovery | Validate exact hardware revision, firmware provenance and image compatibility; preserve pairing state where supported; demonstrate backup/restore or a verified recovery path on spare hardware before enabling programming. |
+| F4: Reprogramming | Explicit opt-in for supported, documented writable receivers only; require unique target identity, verified image, recovery readiness, exclusive access and post-write validation. Never silently downgrade firmware or disable signature checks. |
+| F5: CrossLink | Evaluate custom firmware for compatible radio hardware; verify authorized keyboard/mouse pairing, authentication, encryption and interoperability on owned lab devices. No claim of universal conversion. |
+| F6: Restricted receivers | Research documented manufacturer-authorized update/recovery and development interfaces; keep unsupported or signature-restricted models read-only until an authorized compatible programming path is demonstrated. Preserve security protections and avoid testing on production receivers. |
+
+Upstream candidates:
+- https://github.com/fwupd/fwupd — existing Logitech HID++ firmware support, LGPL-2.1-or-later plugin; prefer optional separate integration over copying into the core. No new runtime dependency approved yet.
+- https://github.com/ranma/nrf24lu1-dfu-bootloader — custom Nordic bootloader research; reported GPL-3.0, verify exact license and scope before any reuse. Do not import under existing permissive-dependency preference.
+- https://github.com/AprilNEA/OpenLogi — retain existing pinned permissive HID/HID++ engine for read-only identification.
+- https://github.com/Logitech/fw_updates — manufacturer firmware research; verify redistribution rights and authenticity per image.
+
+Cross-platform: Linux first for firmware backend evaluation; Windows/macOS native equivalents only after backend and recovery validation. Android/iOS SDKs remain independent and must not imply raw firmware access. No app store requirement, no background services, no automatic updates, no unapproved third-party downloads at runtime.
+
+Status: documentation only. Firmware version reads already exist in source but are not new hardware-validated functionality. No firmware backend, custom image, conversion, or flash capability added by this roadmap change.
