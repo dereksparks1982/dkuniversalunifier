@@ -1,13 +1,7 @@
-# DK Universal Unifier portable test build
+# Universal test distribution
 
-Experimental build, not yet a supported public release. Extract the entire archive; do not move the GUI executable out of its folder.
+Extract the whole archive. Choose only the directory for your operating system and CPU architecture. Windows: DKUniversalUnifier.exe; macOS: DKUniversalUnifier.app; Linux: DKUniversalUnifier or Launch-DK-Unifier.sh. Do not move individual launchers away from their bundled runtime. On Unix use an extractor preserving permissions and symlinks. Do not bypass platform security checks. Development packages may require signing before use on another machine.
 
-Windows: double-click DKUniversalUnifier.exe. No installed Python or Rust should be needed. Do not run as administrator for ordinary pairing. Close Logitech Options+ or competing receiver management utilities if they hold the receiver; no need to uninstall them.
+No Python, Rust, vendor software, accounts or online downloads should be required on supported systems. Linux access setup may require explicit administrator approval; never launch the GUI as root. Verify discovery and existing inventory first; pair a spare compatible device and keep backup input available before testing unpairing. Do not alter working pairings just to test.
 
-Linux: open DKUniversalUnifier or Launch-DK-Unifier.sh. If the OS denies receiver access, select Enable Receiver Access or run sh packaging/linux/enable-receiver-access.sh explicitly. Reconnect the receiver. Do not run the GUI as root.
-
-Read-only first: open Advanced; check that receiver names and devices are correct. Try pairing only a spare compatible device. Keep a backup input device available before testing removal. Confirm existing devices still work. Do not disturb a working receiver configuration solely for a test.
-
-Report OS version, CPU architecture, application version, receiver model, operation and exact error. Do not include personal serial numbers in public reports.
-
-The archive includes the native DK engine and frozen Python/Tk GUI. It does not include the upstream OpenLogi app, vendor updater or mandatory agent. Linux system library compatibility and Windows native runtime dependencies still require a clean-machine test. No automatic updates.
+Report OS, architecture, version, receiver model, operation and exact error. Native builds and offline clean-system acceptance are pending.
