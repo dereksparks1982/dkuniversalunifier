@@ -8,11 +8,12 @@ fn main() -> ExitCode {
         Some("--version" | "-V") => { println!("DK Universal Unifier {}", dk_unifier_core::VERSION); ExitCode::SUCCESS }
         Some("list") => list(),
         Some("inventory") => inventory(),
+        Some("usb-presence") => usb_presence(),
         Some("receiver-status") => receiver_status_command(),
         Some("pair") => pair(),
         Some("unpair") => unpair(),
         None | Some("--help" | "-h") => {
-            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  receiver-status  Read original Unifying receiver registers as JSON\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
+            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  usb-presence  List Logitech receiver USB nodes without opening them\n  receiver-status  Read original Unifying receiver registers as JSON\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
             ExitCode::SUCCESS
         }
         Some(other) => { eprintln!("Unknown command: {other}"); ExitCode::FAILURE }
@@ -256,3 +257,28 @@ fn receiver_status_command() -> ExitCode {
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn receiver_status_command() -> ExitCode { eprintln!("Receiver status unavailable on this platform"); ExitCode::FAILURE }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn usb_presence() -> ExitCode {
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(rt) => rt, Err(e) => { eprintln!("{e}"); return ExitCode::FAILURE; }
+    };
+    let result = rt.block_on(async {
+        let backend = openlogi_hid::host::backend();
+        tokio::time::timeout(std::time::Duration::from_secs(8), backend.enumerate_hidpp()).await
+    });
+    match result {
+        Ok(Ok(nodes)) => {
+            let rows: Vec<_> = nodes.into_iter()
+                .filter(|n| n.vendor_id == 0x046d && openlogi_hid::find_receiver(n.vendor_id,n.product_id).is_some())
+                .map(|n| serde_json::json!({"vendor_id":n.vendor_id,"product_id":n.product_id,
+                    "node":n.id.to_string()})).collect();
+            println!("{}",serde_json::Value::Array(rows));
+            ExitCode::SUCCESS
+        }
+        Ok(Err(e)) => { eprintln!("USB presence: {e}"); ExitCode::FAILURE }
+        Err(_) => { eprintln!("USB presence timed out"); ExitCode::FAILURE }
+    }
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn usb_presence() -> ExitCode { eprintln!("USB presence unavailable on this platform"); ExitCode::FAILURE }

@@ -42,9 +42,10 @@ def main():
     except importlib.metadata.PackageNotFoundError:
         raise RuntimeError("Install packaging/requirements-build.txt in the build environment first.")
     # Build only the DK CLI, never the OpenLogi application or agent.
-    run([cargo, "test", "-p", "dk-unifier-core"])
+    run([cargo, "test", "--workspace"])
+    run([sys.executable, "-m", "unittest", "discover", "-s", "packaging", "-p", "test_*.py"])
     run([sys.executable, "-m", "unittest", "discover", "-s", "desktop", "-p", "test_*.py"])
-    run([sys.executable, "-m", "py_compile", "desktop/unifier.py", "desktop/receiver_model.py"])
+    run([sys.executable, "-m", "compileall", "-q", "desktop", "packaging"])
     run([cargo, "build", "--release", "-p", "dk-unifier-cli"], env={**os.environ, "CARGO_TARGET_DIR": str(ROOT / "target")})
     engine_src = ROOT / "target" / "release" / engine
     expected = "DK Universal Unifier " + version

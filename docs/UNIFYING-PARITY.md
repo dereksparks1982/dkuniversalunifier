@@ -5,7 +5,7 @@ References:
 - https://support.logi.com/hc/en-150/articles/360023181754-Unpair-a-mouse-or-keyboard-from-the-Unifying-receiver
 - https://support.logi.com/hc/en-001/articles/5470036605975-Unifying-Receiver-Software-Pairing-and-Troubleshooting
 
-Status as of v0.2.8 (source implementation is not proof of hardware success):
+Status as of v0.2.9 (source implementation is not proof of hardware success):
 - Linux c52b discovery, multiple receivers, device inventory: observed in v0.2.0.
 - CLI pairing: user reported success moving K400 Plus onto M510 receiver. Preserve that working configuration; no local update requested.
 - Classic wizard, selected receiver, preparation, pairing lock, device test, retry, Finish, Pair Another Device: implemented; full GUI sequence unverified.
@@ -24,3 +24,5 @@ Beyond parity: privacy-minimized local health report (copy/save explicitly; no u
 Native status path: `receiver-status` reads original c52b/c532 receiver identity, pairing count, reported capacity, documented slot metadata and optional firmware/bootloader version under the upstream register lock. GUI uses confirmed count when available, otherwise estimates; only complete stable slot snapshots supplement absent live inventory. Stored-only slots are not eligible for unpairing. Firmware reads do not flash or update anything. Source and parser tests are new; actual register responses, compilation and OS validation still pending.
 
 Pairing now checks persistent receiver count before lock opening and after a confirmed pairing event; a mismatch or unavailable count is reported separately, not treated as a failed pairing notification. Unpair requires a readable count and a complete unique live inventory before removal, then a one-slot count decrease and preservation of the other previously observed identities. Offline-only records remain ineligible for removal. These changes are uncompiled and untested on hardware. Count change corroborates but does not prove the exact physical identity of the new peripheral. No automatic retry or removal.
+
+Advanced mode now offers optional connection monitoring via enumeration-only `usb-presence`. The inventory records a baseline before and after its reads; differing or unavailable baselines disable removal until a successful refresh. The monitor detects changed HID node identities (not radio liveness or battery changes), runs only while enabled on Advanced, and does not open receiver channels. Connection node identities remain in process memory. A foreground pairing/removal operation still rechecks receiver identity and count independently. Native compilation and physical tests remain pending. Native packaging now runs all workspace and packaging tests, including CLI register parser tests, before packaging.

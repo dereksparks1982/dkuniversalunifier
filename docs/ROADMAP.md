@@ -12,6 +12,7 @@
 | 0.2.6 | Read-only local health reports, full-receiver GUI guard, ambiguous identity rejection and report privacy tests |
 | 0.2.7 | Native receiver register status, firmware/bootloader reads, receiver-reported counts, stored offline identities, parser and merge tests |
 | 0.2.8 | Selected-receiver persistent count verification, guarded unpair preflight and postflight, mobile SDK architecture |
+| 0.2.9 | Foreground-only connection monitor, stale snapshot removal guard, complete workspace and packaging test gates |
 | 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |

@@ -6,6 +6,7 @@ import sys
 import shutil
 import platform
 from health_report import build_health_report
+from presence_monitor import PresenceState, presence_signature
 from pathlib import Path
 import queue
 import subprocess
@@ -46,8 +47,8 @@ class Wizard:
     def __init__(self, root):
         self.root = root
         root.title("DK Universal Unifier")
-        root.geometry("650x465")
-        root.minsize(600, 400)
+        root.geometry("680x510")
+        root.minsize(620, 460)
         root.configure(bg="#ededed")
         self.events = queue.Queue()
         self.busy = False
@@ -59,6 +60,11 @@ class Wizard:
         self.slot = None
         self.deadline = None
         self.page = "welcome"
+        self.monitor_enabled = False
+        self.monitor_pending = False
+        self.monitor_generation = 0
+        self.monitor_after = None
+        self.presence = PresenceState()
         style = ttk.Style(root)
         if "clam" in style.theme_names():
             style.theme_use("clam")
@@ -115,6 +121,7 @@ class Wizard:
         messagebox.showinfo("Receiver access", "Run this command in your terminal, then reconnect the receiver:\nsh " + repr(str(helper)))
 
     def clear(self, title, text):
+        self.stop_monitor()
         for widget in self.body.winfo_children():
             widget.destroy()
         ttk.Label(self.body, text=title, font=("TkDefaultFont", 15, "bold")).pack(anchor="w", pady=(0, 12))
@@ -308,6 +315,7 @@ class Wizard:
         self.cancel_btn.configure(state="disabled")
 
     def close(self):
+        self.stop_monitor()
         if self.busy:
             self.closing = True
             if self.page == "pair": self.cancel_pair()
@@ -336,6 +344,58 @@ class Wizard:
         ttk.Radiobutton(self.body, text="No, not yet", variable=self.works, value="no", command=selected).pack(anchor="w")
         self.controls(enabled=False, back=False, advanced=False)
 
+    def stop_monitor(self):
+        self.monitor_enabled = False
+        self.monitor_generation += 1
+        if self.monitor_after is not None:
+            self.root.after_cancel(self.monitor_after)
+            self.monitor_after = None
+
+    def read_presence(self):
+        p = subprocess.run([engine_path(), "usb-presence"], capture_output=True, text=True, timeout=12, **engine_options())
+        if p.returncode: raise RuntimeError("Receiver presence unavailable")
+        return presence_signature(json.loads(p.stdout))
+
+    def toggle_monitor(self):
+        self.stop_monitor()
+        self.monitor_enabled = self.monitor_var.get()
+        if self.monitor_enabled:
+            self.monitor_label.set("Monitoring receiver connections while this page is open.")
+            self.schedule_monitor(0)
+        else:
+            self.monitor_label.set("Connection monitoring off. Refresh before making changes." if not self.presence.stale else "Snapshot may be outdated. Refresh before making changes.")
+
+    def schedule_monitor(self, delay=5000):
+        if self.monitor_enabled and self.page == "advanced" and not self.closing:
+            self.monitor_after = self.root.after(delay, self.monitor_tick)
+
+    def monitor_tick(self):
+        self.monitor_after = None
+        if not self.monitor_enabled or self.page != "advanced" or self.closing: return
+        if self.busy or self.monitor_pending:
+            self.schedule_monitor()
+            return
+        generation = self.monitor_generation
+        self.monitor_pending = True
+        def work():
+            try: result = self.read_presence()
+            except Exception: result = None
+            self.events.put(("presence", (generation, result)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_presence(self, data):
+        self.monitor_pending = False
+        generation, result = data
+        if generation != self.monitor_generation or not self.monitor_enabled or self.page != "advanced" or self.busy: return
+        if result is None: self.presence.failed()
+        else: self.presence.update(result)
+        if self.presence.stale:
+            self.monitor_label.set("Receiver connection changed or could not be checked. Refresh required.")
+            self.remove_button.configure(state="disabled")
+        else:
+            self.monitor_label.set("Receiver connections unchanged. Device battery/status requires Refresh.")
+        self.schedule_monitor()
+
     def advanced(self):
         if self.busy: return
         self.page = "advanced"
@@ -350,14 +410,21 @@ class Wizard:
                 if not isinstance(rows,list): raise ValueError("Invalid receiver response")
                 return rows
             try:
+                try: before = self.read_presence()
+                except Exception: before = None
                 inventory = read("inventory",50)
                 try: status = read("receiver-status",65)
                 except Exception: status = None
-                self.events.put(("inventory",merge_inventory(inventory,status)))
+                try: after = self.read_presence()
+                except Exception: after = None
+                baseline = before if before is not None and before == after else None
+                self.events.put(("inventory",(merge_inventory(inventory,status),baseline)))
             except Exception as e: self.events.put(("read_error",str(e)))
         threading.Thread(target=work,daemon=True).start()
 
-    def show_inventory(self, data):
+    def show_inventory(self, snapshot):
+        data, baseline = snapshot
+        self.presence = PresenceState(baseline)
         self.clear("Advanced receiver management", "Select a receiver or device to inspect its reported details.")
         self.inventory_snapshot = data
         pane = ttk.Panedwindow(self.body, orient="horizontal")
@@ -387,7 +454,7 @@ class Wizard:
             key = tree.selection()
             detail.insert("end", values.get(key[0], "") if key else "")
             detail.configure(state="disabled")
-            remove.configure(state="normal" if key and key[0] in targets else "disabled")
+            remove.configure(state="normal" if key and key[0] in targets and not self.presence.stale else "disabled")
         actions = ttk.Frame(self.body)
         actions.pack(fill="x", pady=5)
         ttk.Button(actions, text="Refresh", command=self.advanced).pack(side="left")
@@ -395,6 +462,11 @@ class Wizard:
         ttk.Button(actions, text="Health report...", command=self.health_report).pack(side="left", padx=5)
         remove = ttk.Button(actions, text="Unpair device...", state="disabled", command=lambda: self.remove_device(targets.get(tree.selection()[0]) if tree.selection() else None))
         remove.pack(side="right")
+        self.remove_button = remove
+        self.monitor_var = tk.BooleanVar(value=False)
+        self.monitor_label = tk.StringVar(value="Connection monitoring off." if not self.presence.stale else "Snapshot may be outdated. Refresh before making changes.")
+        ttk.Checkbutton(self.body, text="Monitor receiver connections", variable=self.monitor_var, command=self.toggle_monitor).pack(anchor="w")
+        ttk.Label(self.body,textvariable=self.monitor_label,wraplength=530).pack(anchor="w")
         tree.bind("<<TreeviewSelect>>", select)
         if tree.get_children(): tree.selection_set(tree.get_children()[0])
         select()
@@ -430,7 +502,7 @@ class Wizard:
         ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right")
 
     def remove_device(self, target):
-        if self.busy or not target: return
+        if self.busy or not target or self.presence.stale: return
         r, d = target
         name = device_label(d)
         if not messagebox.askyesno("Unpair device", "Remove %s from receiver %s, slot %s?\n\nIt will stop working through this receiver. Make sure another keyboard or mouse is available. This cannot be undone without pairing again." % (name, r["unique_id"], d["slot"]), default="no"):
@@ -452,7 +524,9 @@ class Wizard:
         try:
             while True:
                 event, data = self.events.get_nowait()
-                if event == "process":
+                if event == "presence":
+                    self.on_presence(data)
+                elif event == "process":
                     self.proc = data
                     if self.cancel_requested or self.closing: self.cancel_pair()
                 elif event == "searching":
