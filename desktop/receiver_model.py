@@ -115,13 +115,14 @@ def device_details(device):
     if device.get("stored_only"):
         lines.append("Stored receiver record; live connection status not established.")
     elif not online:
-        lines.append("Slot retained; wake the device to read its identity and enable removal.")
+        lines.append("Slot retained; a complete stored identity permits removal without waking the device.")
     return "\n".join(lines)
 
 def match_status(status, uid, pid):
     if not uid: return None
-    rows = [s for s in (status or []) if s.get("uid") == uid and s.get("product_id") == pid and not s.get("error")]
-    return rows[0] if len(rows) == 1 else None
+    if not isinstance(uid,str): return None
+    rows = [s for s in (status or []) if isinstance(s.get("uid"),str) and s["uid"].casefold()==uid.casefold() and not s.get("error")]
+    return rows[0] if len(rows)==1 and rows[0].get("uid")==uid and rows[0].get("product_id")==pid else None
 
 def measured_summary(status):
     count, capacity, free = (status.get(k) for k in ("paired_count","capacity","free_slots"))
@@ -133,7 +134,7 @@ def measured_summary(status):
 
 def merge_inventory(inventory, status):
     # Only complete stable register snapshots may supplement missing slots.
-    # A stored record is never eligible for destructive actions.
+    # Stored records can be used for removal only through exact identity validation.
     result = []
     seen = set()
     for group in inventory:
@@ -152,10 +153,50 @@ def merge_inventory(inventory, status):
                     elif live.get("wpid") == stored.get("wpid") and stored.get("stored_serial"):
                         live["stored_serial"] = stored["stored_serial"]
         result.append(dict(group,receiver=r,paired=sorted(paired,key=lambda d:d.get("slot",0))))
+    live_ids={g["receiver"]["unique_id"].casefold() for g in result
+              if isinstance(g["receiver"].get("unique_id"),str)}
     for s in status or []:
         uid,pid = s.get("uid"),s.get("product_id")
-        if uid and (uid,pid) not in seen and match_status(status,uid,pid) is s:
+        if isinstance(uid,str) and uid and uid.casefold() not in live_ids and (uid,pid) not in seen and match_status(status,uid,pid) is s:
             r = {"name":"Logi Bolt Receiver" if pid == 0xc548 else "Unifying Receiver","vendor_id":1133,"product_id":pid,"unique_id":uid,"dk_status":s}
             paired = [dict(d,stored_only=True,online=False) for d in s.get("stored_slots",[])] if s.get("stored_slots_complete") else []
             result.append({"receiver":r,"paired":paired})
     return result
+
+def removal_arguments(receiver, device, inventory):
+    """Return confirmed-operation arguments for a uniquely identified Unifying slot.
+
+    Prefer a complete stored identity, including for sleeping devices. The
+    engine independently rechecks the receiver and every stored identity.
+    """
+    import re
+    uid,pid=receiver.get("unique_id"),receiver.get("product_id")
+    slot,wpid=device.get("slot"),device.get("wpid")
+    if receiver.get("vendor_id")!=0x046d or pid not in (0xc52b,0xc532):
+        return None
+    if not isinstance(uid,str) or not uid.strip() or type(slot) is not int or not 1<=slot<=6:
+        return None
+    if type(wpid) is not int or not 0<wpid<65535:
+        return None
+    same=[g for g in inventory if isinstance(g.get("receiver",{}).get("unique_id"),str)
+          and g["receiver"]["unique_id"].casefold()==uid.casefold()]
+    if len(same)!=1 or same[0].get("receiver")!=receiver:
+        return None
+    if sum(d.get("slot")==slot for d in same[0].get("paired",[]))!=1:
+        return None
+    status=receiver.get("dk_status") or {}
+    serial=device.get("stored_serial")
+    if status.get("stored_slots_complete"):
+        rows=status.get("stored_slots") or []
+        selected=[d for d in rows if d.get("slot")==slot]
+        if len(selected)!=1 or selected[0].get("wpid")!=wpid:
+            return None
+        expected=selected[0].get("stored_serial")
+        if serial is not None and serial!=expected:
+            return None
+        if isinstance(expected,str) and re.fullmatch("[0-9A-Fa-f]{8}",expected) and expected.upper() not in ("00000000","FFFFFFFF"):
+            return ["unpair-stored",str(pid),uid,str(slot),str(wpid),expected,"--experimental","--confirm"]
+    name=device.get("codename")
+    if device.get("online") is True and not device.get("stored_only") and isinstance(name,str) and name.strip():
+        return ["unpair",str(pid),uid,str(slot),str(wpid),name,"--confirm"]
+    return None

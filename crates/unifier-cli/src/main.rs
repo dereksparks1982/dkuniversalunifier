@@ -297,7 +297,7 @@ fn usb_presence() -> ExitCode { eprintln!("USB presence unavailable on this plat
 fn unpair_stored() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(2).collect();
     if args.len() != 7 || args[5] != "--experimental" || args[6] != "--confirm" {
-        eprintln!("Experimental hardware validation only: unpair-stored <decimal-pid> <uid> <slot> <decimal-wpid> <stored-serial> --experimental --confirm");
+        eprintln!("Usage: unpair-stored <decimal-pid> <uid> <slot> <decimal-wpid> <stored-serial> --experimental --confirm");
         return ExitCode::FAILURE;
     }
     let (Ok(pid),Ok(slot),Ok(wpid)) = (args[0].parse::<u16>(),args[2].parse::<u8>(),args[3].parse::<u16>()) else {

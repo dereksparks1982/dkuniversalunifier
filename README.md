@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.3.7** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.3.8** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Arsenal within DK Media Window will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -15,7 +15,7 @@ Pairing now corroborates the receiver event with a persistent count change when 
 
 Advanced mode can optionally monitor receiver USB connections while the page is open. A changed or unreadable connection snapshot disables removal until refreshed. No background service, device opening or pairing writes from the monitor.
 
-Stored device serials are now read from extended pairing records. A strictly guarded experimental CLI removal path is available for hardware validation only; standard GUI removal still requires an online device. Linux portable bundles include an original SVG icon and explicit per-user menu registration helper (Python build/runtime tool needed for this helper; optional, not required to launch).
+Stored device serials are now read from extended pairing records. A strictly guarded experimental CLI removal path is available for hardware validation only; Advanced GUI removal now supports complete stored identities, including offline devices. Linux portable bundles include an original SVG icon and explicit per-user menu registration helper (Python build/runtime tool needed for this helper; optional, not required to launch).
 
 Experimental Bolt pairing uses the same standalone engine, with explicit nearby-device selection and keyboard or pointer authentication. No automatic device selection. See [Bolt development](docs/BOLT.md).
 
@@ -37,7 +37,7 @@ Experimental Bolt status now includes persistent count and stored device records
 - [Hardware test log](docs/HARDWARE-RESULTS.md).
 - Build the engine: `cargo build -p dk-unifier-cli`.
 - Launch the classic wizard: `python3 desktop/unifier.py` (Python with Tk required).
-- Advanced mode reads live inventory, exposes USB and wireless product IDs, retains offline slots, reports model-specific capacity conservatively and offers confirmed removal of an identified online Unifying device. Original c548 Bolt pairing is available only through explicit experimental opt-in; Bolt removal remains disabled. New removal code is untested on hardware.
+- Advanced mode reads live inventory, exposes USB and wireless product IDs, retains offline slots, reports model-specific capacity conservatively and offers confirmed removal of an identified online or stored Unifying device. Original c548 Bolt pairing is available only through explicit experimental opt-in; Bolt removal remains disabled. New removal code is untested on hardware.
 - [Classic interface design](docs/DESIGN.md).
 - `cargo test --workspace` — core model tests.
 - `cargo run -p dk-unifier-cli -- list` — native receiver discovery (requires Rust 1.99 and native platform build prerequisites; previously verified on Ubuntu with two Unifying receivers).

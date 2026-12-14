@@ -1,6 +1,6 @@
 //! Experimental offline removal for original Unifying receivers.
 //! A strict shared node lock spans identity reads, removal and verification.
-//! No GUI entry until hardware validation of the stored-record path.
+//! Shared by the CLI and Advanced GUI; hardware acceptance pending.
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use openlogi_hid::host_lock::{lock_within, node_lock_name};
 use hidpp::{channel::HidppChannel, receiver::unifying::Receiver};

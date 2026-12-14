@@ -1,5 +1,5 @@
 name: Native tester packages
-# v0.3.5: retry with host-appropriate packaging tests
+# v0.3.8: test Unifying offline GUI management
 on:
   workflow_dispatch:
   push:

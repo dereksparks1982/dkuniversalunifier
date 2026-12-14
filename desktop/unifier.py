@@ -15,7 +15,7 @@ import queue
 import subprocess
 import threading
 import time
-from receiver_model import receiver_choices, pairing_message, device_label, battery_label, receiver_details, device_details, merge_inventory
+from receiver_model import receiver_choices, pairing_message, device_label, battery_label, receiver_details, device_details, merge_inventory, removal_arguments
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
@@ -187,7 +187,8 @@ class Wizard:
                 self.events.put(("read_error", str(e)))
         threading.Thread(target=work, daemon=True).start()
 
-    def scan(self):
+    def scan(self, preferred=None):
+        self.preferred_receiver = preferred
         self.page = "scan"
         self.clear("Finding your receiver", "Please leave your USB receiver connected.")
         self.controls(enabled=False, back=False, advanced=False)
@@ -235,7 +236,14 @@ class Wizard:
         self.choice.configure(xscrollcommand=scroll.set)
         for r in self.receivers:
             self.choice.insert("end", r["label"])
-        if len(self.receivers) == 1:
+        preferred = getattr(self,"preferred_receiver",None)
+        self.preferred_receiver = None
+        if preferred is not None:
+            matches = [i for i,r in enumerate(self.receivers) if (r.get("product_id"),r.get("uid")) == preferred]
+            if len(matches)==1:
+                self.choice.selection_set(matches[0])
+                self.choice.see(matches[0])
+        elif len(self.receivers) == 1:
             self.choice.selection_set(0)
         self.controls(enabled=False)
         self.choice.bind("<<ListboxSelect>>", self.receiver_selection_changed)
@@ -469,6 +477,7 @@ class Wizard:
         pane.add(detail, weight=1)
         values = {}
         targets = {}
+        receiver_targets = {}
         receiver_count = 0
         for item in data:
             r = item.get("receiver", {})
@@ -476,10 +485,14 @@ class Wizard:
             node = tree.insert("", "end", text="%s (%s)" % (r.get("name") or "Receiver", r.get("unique_id") or receiver_count), open=True)
             paired = item.get("paired", [])
             values[node] = receiver_details(r, paired)
+            if r.get("vendor_id")==1133 and r.get("product_id") in (0xc52b,0xc532) and r.get("unique_id"):
+                receiver_targets[node]=(r["product_id"],r["unique_id"])
             for d in item.get("paired", []):
                 name = device_label(d)
                 child = tree.insert(node, "end", text="%s. %s%s" % (d.get("slot", "?"), name, " (stored)" if d.get("stored_only") else "" if d.get("online") else " (offline)"))
-                if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532) and r.get("unique_id") and d.get("online") and isinstance(d.get("wpid"), int) and isinstance(d.get("slot"), int) and d.get("codename"):
+                if node in receiver_targets:
+                    receiver_targets[child]=receiver_targets[node]
+                if removal_arguments(r,d,data) is not None:
                     targets[child] = (r, d)
                 values[child] = device_details(d)
         def select(_=None):
@@ -492,7 +505,7 @@ class Wizard:
         actions = ttk.Frame(self.body)
         actions.pack(fill="x", pady=5)
         ttk.Button(actions, text="Refresh", command=self.advanced).pack(side="left")
-        ttk.Button(actions, text="Pair device...", command=self.scan).pack(side="left", padx=5)
+        ttk.Button(actions, text="Pair device...", command=lambda: self.scan(receiver_targets.get(tree.selection()[0]) if tree.selection() else None)).pack(side="left", padx=5)
         ttk.Button(actions, text="Health report...", command=self.health_report).pack(side="left", padx=5)
         remove = ttk.Button(actions, text="Unpair device...", state="disabled", command=lambda: self.remove_device(targets.get(tree.selection()[0]) if tree.selection() else None))
         remove.pack(side="right")
@@ -578,17 +591,19 @@ class Wizard:
     def remove_device(self, target):
         if self.busy or not target or self.presence.stale: return
         r, d = target
+        args = removal_arguments(r,d,self.inventory_snapshot)
+        if args is None: return
         name = device_label(d)
         if not messagebox.askyesno("Unpair device", "Remove %s from receiver %s, slot %s?\n\nIt will stop working through this receiver. Make sure another keyboard or mouse is available. This cannot be undone without pairing again." % (name, r["unique_id"], d["slot"]), default="no"):
             return
+        if self.presence.stale: return
         self.page = "unpair"
         self.clear("Removing device", "Please keep the receiver connected while the selected slot is removed.")
         self.controls(enabled=False, back=False, advanced=False)
         self.busy = True
         def work():
             try:
-                args = [engine_path(), "unpair", str(r["product_id"]), r["unique_id"], str(d["slot"]), str(d["wpid"]), d["codename"], "--confirm"]
-                p = subprocess.run(args, capture_output=True, text=True, timeout=180, **engine_options())
+                p = subprocess.run([engine_path(), *args], capture_output=True, text=True, timeout=180, **engine_options())
                 if p.returncode: raise RuntimeError(p.stderr.strip() or "Removal could not be verified. Refresh Advanced before retrying.")
                 self.events.put(("unpaired", name))
             except Exception as e: self.events.put(("unpair_error", str(e)))
