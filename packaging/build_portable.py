@@ -2,6 +2,7 @@
 """Native-host portable bundle builder. No system changes, no publication."""
 import argparse
 import hashlib
+import json
 import importlib.metadata
 import os
 from pathlib import Path
@@ -52,6 +53,9 @@ def main():
     output = run([engine_src, "--version"], capture_output=True, text=True).stdout.strip()
     if output != expected:
         raise RuntimeError("Engine version mismatch: " + output)
+    descriptor = json.loads(run([engine_src, "capabilities"], capture_output=True, text=True).stdout)
+    if descriptor.get("schema") != 1 or descriptor.get("version") != version or descriptor.get("tool_id") != "org.dksoftworks.dkuniversalunifier":
+        raise RuntimeError("Invalid Arsenal capability descriptor")
     dist = args.output.resolve()
     dist.mkdir(parents=True, exist_ok=True)
     label = "DK-Universal-Unifier-" + version + "-" + target
@@ -73,6 +77,7 @@ def main():
         shutil.copytree(ROOT / "third_party", bundle / "third_party")
         shutil.copytree(ROOT / "assets", bundle / "assets")
         shutil.copy2(ROOT / "VERSION", bundle / "VERSION")
+        (bundle / "ARSENAL-TOOL.json").write_text(json.dumps(descriptor, indent=2)+"\n", encoding="utf-8")
         shutil.copy2(ROOT / "docs" / "PORTABLE-TEST.md", bundle / "PORTABLE-TEST.md")
         if system == "linux":
             shutil.copytree(ROOT / "packaging" / "linux", bundle / "packaging" / "linux")

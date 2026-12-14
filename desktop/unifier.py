@@ -7,6 +7,7 @@ import shutil
 import platform
 from health_report import build_health_report
 from firmware_model import report as firmware_report
+from fwupd_adapter import read_export, render as render_fwupd
 from bolt_model import passkey_instructions, selection_command
 from presence_monitor import PresenceState, presence_signature
 from pathlib import Path
@@ -524,7 +525,25 @@ class Wizard:
         def copy():
             dialog.clipboard_clear()
             dialog.clipboard_append(report)
+        def import_diagnostics():
+            name = filedialog.askopenfilename(parent=dialog, title="Import existing fwupd diagnostics", filetypes=[("JSON files","*.json"),("All files","*")])
+            if not name: return
+            try:
+                imported = render_fwupd(read_export(name))
+            except (OSError,ValueError,RecursionError):
+                messagebox.showerror("Firmware Centre", "Unable to read a supported fwupd JSON export.", parent=dialog)
+                return
+            window = tk.Toplevel(dialog)
+            window.title("Imported firmware diagnostics")
+            window.geometry("650x440")
+            window.transient(dialog)
+            view = tk.Text(window, wrap="word", padx=10, pady=10)
+            view.pack(fill="both", expand=True)
+            view.insert("1.0", imported)
+            view.configure(state="disabled")
+            ttk.Button(window, text="Close", command=window.destroy).pack(pady=5)
         ttk.Button(footer, text="Copy report", command=copy).pack(side="left")
+        ttk.Button(footer, text="Import fwupd JSON...", command=import_diagnostics).pack(side="left", padx=5)
         ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right")
 
     def health_report(self):

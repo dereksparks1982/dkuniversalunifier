@@ -1,5 +1,5 @@
 name: Native tester packages
-# v0.3.3: retry after correcting upstream hidpp crate import
+# v0.3.4: build native stages with Arsenal discovery manifest
 on:
   workflow_dispatch:
   push:
