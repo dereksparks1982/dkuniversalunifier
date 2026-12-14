@@ -9,7 +9,7 @@ import queue
 import subprocess
 import threading
 import time
-from receiver_model import receiver_choices, pairing_message, device_label, battery_label
+from receiver_model import receiver_choices, pairing_message, device_label, battery_label, receiver_details, device_details
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -336,15 +336,13 @@ class Wizard:
             receiver_count += 1
             node = tree.insert("", "end", text="%s (%s)" % (r.get("name") or "Receiver", r.get("unique_id") or receiver_count), open=True)
             paired = item.get("paired", [])
-            values[node] = "Product ID: %04X\nReceiver ID: %s\nReported devices: %d" % (r.get("product_id", 0), r.get("unique_id") or "Unavailable", len(paired))
-            if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532):
-                values[node] += "\nMaximum capacity: 6 devices"
+            values[node] = receiver_details(r, paired)
             for d in item.get("paired", []):
                 name = device_label(d)
-                child = tree.insert(node, "end", text=name)
+                child = tree.insert(node, "end", text="%s. %s%s" % (d.get("slot", "?"), name, "" if d.get("online") else " (offline)"))
                 if r.get("vendor_id") == 1133 and r.get("product_id") in (0xc52b, 0xc532) and r.get("unique_id") and d.get("online") and isinstance(d.get("wpid"), int) and isinstance(d.get("slot"), int) and d.get("codename"):
                     targets[child] = (r, d)
-                values[child] = "%s\nSlot: %s\nStatus: %s\nBattery: %s" % (name, d.get("slot"), "Online" if d.get("online") else "Offline", battery_label(d))
+                values[child] = device_details(d)
         def select(_=None):
             detail.configure(state="normal")
             detail.delete("1.0", "end")

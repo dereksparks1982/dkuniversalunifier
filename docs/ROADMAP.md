@@ -8,6 +8,7 @@
 | 0.2.2 | Classic test retry, pair another device, Advanced pairing, battery level fallback, parity checklist |
 | 0.2.3 | Native Windows/Linux portable packaging source, frozen GUI engine lookup, permission setup entry, smoke test; archives not built yet |
 | 0.2.4 | Universal archive assembly, native macOS app build path, per-target manifest and consistency checks; native builds pending |
+| 0.2.5 | Model-specific capacity, full receiver preflight, detailed offline inventory, stronger post-unpair identity verification |
 | 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |

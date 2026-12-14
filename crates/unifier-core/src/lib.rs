@@ -16,6 +16,19 @@ pub struct Receiver {
     pub capacity: Option<u8>,
 }
 
+/// Known physical capacity for the two original Unifying receiver PIDs.
+/// Do not infer the same capacity for every HID++ 1.0 receiver.
+pub fn known_capacity(vendor: u16, product: u16) -> Option<u8> {
+    if vendor == 0x046d && matches!(product, 0xc52b | 0xc532) { Some(6) } else { None }
+}
+
+/// Check a snapshot without guessing whether absent slots are empty.
+pub fn observed_full(capacity: Option<u8>, slots: impl IntoIterator<Item = u8>) -> bool {
+    let Some(max) = capacity else { return false; };
+    let slots: std::collections::BTreeSet<_> = slots.into_iter().collect();
+    max > 0 && (1..=max).all(|slot| slots.contains(&slot))
+}
+
 impl Receiver {
     pub fn has_stable_identity(&self) -> bool {
         self.uid.as_ref().is_some_and(|uid| !uid.trim().is_empty())
@@ -61,6 +74,18 @@ mod tests {
     }
     #[test] fn inspection_allowed() {
         assert!(validate_operation(&receiver(), &Operation::Inspect, false).is_ok());
+    }
+    #[test] fn known_capacity_is_model_specific() {
+        assert_eq!(known_capacity(0x046d, 0xc52b), Some(6));
+        assert_eq!(known_capacity(0x046d, 0xc532), Some(6));
+        assert_eq!(known_capacity(0x046d, 0xc548), None);
+        assert_eq!(known_capacity(0x1234, 0xc52b), None);
+    }
+    #[test] fn full_requires_all_slots() {
+        assert!(observed_full(Some(6), 1..=6));
+        assert!(!observed_full(Some(6), [1, 1, 2, 3, 4, 5]));
+        assert!(!observed_full(None, 1..=6));
+        assert!(!observed_full(Some(6), [0, 1, 2, 3, 4, 5, 7]));
     }
     #[test] fn model_roundtrip() {
         let r = receiver();

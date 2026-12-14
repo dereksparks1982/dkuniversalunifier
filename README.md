@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.2.4** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.2.5** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Media Window Toolbox will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -14,7 +14,7 @@ The classic wizard supports explicit failed-device-test retry, pairing another d
 - [Hardware test log](docs/HARDWARE-RESULTS.md).
 - Build the engine: `cargo build -p dk-unifier-cli`.
 - Launch the classic wizard: `python3 desktop/unifier.py` (Python with Tk required).
-- Advanced mode reads live inventory and offers confirmed removal of an identified online Unifying device. Bolt pairing remains disabled. New removal code is untested on hardware.
+- Advanced mode reads live inventory, exposes USB and wireless product IDs, retains offline slots, reports model-specific capacity conservatively and offers confirmed removal of an identified online Unifying device. Bolt pairing remains disabled. New removal code is untested on hardware.
 - [Classic interface design](docs/DESIGN.md).
 - `cargo test --workspace` — core model tests.
 - `cargo run -p dk-unifier-cli -- list` — native receiver discovery (requires Rust 1.99 and native platform build prerequisites; previously verified on Ubuntu with two Unifying receivers).

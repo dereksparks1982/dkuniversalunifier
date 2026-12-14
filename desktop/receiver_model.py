@@ -12,8 +12,7 @@ def receiver_choices(receivers, inventory):
         if len(matches) == 1:
             devices = matches[0].get("paired", [])
             names = ", ".join(device_label(d) for d in devices) or "No devices reported"
-            count = len({d.get("slot") for d in devices if isinstance(d.get("slot"), int)})
-            summary = "%d reported / 6 max" % count if r["product_id"] in (0xc52b, 0xc532) else "%d reported" % count
+            summary = slot_summary(r["product_id"], devices)
         else:
             names, summary = "Device list unavailable", "Slots unknown"
         result.append(dict(r, label="%s | %s | %s" % (names, r["uid"], summary)))
@@ -44,3 +43,43 @@ def battery_label(device):
     if isinstance(level, str) and level.lower() not in ("unknown", ""):
         return level.replace("_", " ").capitalize()
     return "Unavailable"
+
+def slot_summary(product, devices):
+    slots = {d.get("slot") for d in devices if type(d.get("slot")) is int and d["slot"] > 0}
+    if product not in (0xc52b, 0xc532):
+        return "%d reported; capacity unknown" % len(slots)
+    occupied = len(slots.intersection(range(1, 7)))
+    if occupied == 6:
+        return "6 reported / 6 max; full"
+    return "%d reported / 6 max; up to %d free" % (occupied, 6 - occupied)
+
+def receiver_details(receiver, devices):
+    product = receiver.get("product_id", 0)
+    vendor = receiver.get("vendor_id", 0)
+    lines = [receiver.get("name") or "Receiver",
+             "USB ID: %04X:%04X" % (vendor, product),
+             "Receiver ID: %s" % (receiver.get("unique_id") or "Unavailable")]
+    if vendor == 0x046d:
+        lines.append("Pairing slots: " + slot_summary(product, devices))
+    else:
+        lines.append("Reported devices: %d" % len(devices))
+    lines.append("Firmware version: Not yet available")
+    return "\n".join(lines)
+
+def device_details(device):
+    model = device.get("model_info") or {}
+    wpid = device.get("wpid")
+    online = device.get("online") is True
+    lines = [device_label(device), "Slot: %s" % device.get("slot", "?"),
+             "Status: " + ("Online" if online else "Offline / unreachable"),
+             "Device type: %s" % str(device.get("kind") or "Unknown").capitalize(),
+             "Wireless product ID: " + ("%04X" % wpid if type(wpid) is int else "Unavailable"),
+             "Battery: " + battery_label(device)]
+    unit = model.get("unit_id")
+    if isinstance(unit, list) and len(unit) == 4 and all(type(b) is int and 0 <= b <= 255 for b in unit):
+        lines.append("Unit ID: " + "".join("%02X" % b for b in unit))
+    if model.get("serial_number"):
+        lines.append("Serial: " + str(model["serial_number"]))
+    if not online:
+        lines.append("Slot retained; wake the device to read its identity and enable removal.")
+    return "\n".join(lines)

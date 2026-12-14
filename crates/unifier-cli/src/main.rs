@@ -34,7 +34,7 @@ fn list() -> ExitCode {
     let receivers: Vec<Receiver> = upstream.into_iter().map(|r| Receiver {
         vendor_id: 0x046d, product_id: r.product_id, uid: r.uid,
         protocol: match r.family { ReceiverFamily::Unifying => Protocol::LogitechUnifying, ReceiverFamily::Bolt => Protocol::LogitechBolt },
-        capacity: None,
+        capacity: dk_unifier_core::known_capacity(0x046d, r.product_id),
     }).collect();
     match serde_json::to_string_pretty(&receivers) {
         Ok(json) => { println!("{json}"); ExitCode::SUCCESS }
@@ -90,8 +90,19 @@ fn pair() -> ExitCode {
         };
         let matches: Vec<_> = found.iter().filter(|r| r.product_id == pid && r.uid.as_deref() == Some(uid.as_str()) && r.family == ReceiverFamily::Unifying).collect();
         if matches.len() != 1 { eprintln!("Selected Unifying receiver missing or ambiguous"); return ExitCode::FAILURE; }
-        let receiver = Receiver { vendor_id: 0x046d, product_id: pid, uid: Some(uid.clone()), protocol: Protocol::LogitechUnifying, capacity: None };
+        let receiver = Receiver { vendor_id: 0x046d, product_id: pid, uid: Some(uid.clone()), protocol: Protocol::LogitechUnifying, capacity: dk_unifier_core::known_capacity(0x046d, pid) };
         if let Err(e) = validate_operation(&receiver, &Operation::Pair, true) { eprintln!("{e}"); return ExitCode::FAILURE; }
+        // A positive full-slot observation prevents an unnecessary pairing session.
+        // Missing inventory does not prove capacity; the receiver remains authoritative.
+        if receiver.capacity.is_some() {
+            if let Ok(Ok(groups)) = tokio::time::timeout(std::time::Duration::from_secs(45), openlogi_hid::enumerate()).await {
+                let same: Vec<_> = groups.iter().filter(|g| g.receiver.vendor_id == 0x046d && g.receiver.product_id == pid && g.receiver.unique_id.as_deref() == Some(uid.as_str())).collect();
+                if same.len() == 1 && dk_unifier_core::observed_full(receiver.capacity, same[0].paired.iter().map(|d| d.slot)) {
+                    emit(serde_json::json!({"event":"error","message":"No free pairing slot: all six slots are reported occupied."}));
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
         let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
         let (evt_tx, mut evt_rx) = tokio::sync::mpsc::unbounded_channel();
         std::thread::spawn(move || {
@@ -172,7 +183,7 @@ fn unpair() -> ExitCode {
             !groups[0].paired.iter().any(|d| d.slot == slot && d.online && d.wpid == Some(wpid) && d.codename.as_deref() == Some(name.as_str())) {
             eprintln!("Selected device changed, is offline, or cannot be identified. Refresh and try again."); return ExitCode::FAILURE;
         }
-        let other_slots: Vec<_> = groups[0].paired.iter().filter(|d| d.slot != slot).map(|d| d.slot).collect();
+        let other_slots: Vec<_> = groups[0].paired.iter().filter(|d| d.slot != slot).map(|d| (d.slot, d.wpid, d.codename.clone(), d.model_info.as_ref().map(|m| m.unit_id))).collect();
         let route = DeviceRoute::Unifying { receiver_uid: uid.clone(), slot };
         let backend = openlogi_hid::host::backend();
         if let Err(e) = openlogi_hid::pairing::unpair(&*backend, &route).await {
@@ -184,7 +195,9 @@ fn unpair() -> ExitCode {
         };
         let groups: Vec<_> = after.iter().filter(|r| r.receiver.vendor_id == 0x046d && r.receiver.product_id == pid && r.receiver.unique_id.as_deref() == Some(uid.as_str())).collect();
         if groups.len() != 1 || groups[0].paired.iter().any(|d| d.slot == slot) ||
-            !other_slots.iter().all(|s| groups[0].paired.iter().any(|d| d.slot == *s)) {
+            !other_slots.iter().all(|(slot, wpid, name, unit)| groups[0].paired.iter().any(|d| d.slot == *slot &&
+                (wpid.is_none() || d.wpid == *wpid) && (name.is_none() || &d.codename == name) &&
+                (unit.is_none() || d.model_info.as_ref().map(|m| m.unit_id) == *unit))) {
             eprintln!("Removal requested, but slot state could not be verified. Refresh before retrying."); return ExitCode::FAILURE;
         }
         println!("{}", serde_json::json!({"event":"unpaired","slot":slot}));
