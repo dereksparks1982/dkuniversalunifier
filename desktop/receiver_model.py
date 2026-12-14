@@ -3,7 +3,7 @@
 def device_label(device):
     return device.get("codename") or "Device in slot %s" % device.get("slot", "?")
 
-def receiver_choices(receivers, inventory, status=None):
+def receiver_choices(receivers, inventory, status=None, allow_bolt=False):
     result = []
     identities = {}
     for r in receivers:
@@ -12,7 +12,8 @@ def receiver_choices(receivers, inventory, status=None):
             key = uid.strip().casefold()
             identities[key] = identities.get(key, 0) + 1
     for r in receivers:
-        if r.get("protocol") != "logitech_unifying" or not isinstance(r.get("uid"), str) or not r["uid"].strip():
+        bolt = r.get("protocol") == "logitech_bolt" and r.get("product_id") == 0xc548
+        if (r.get("protocol") != "logitech_unifying" and not (allow_bolt and bolt)) or not isinstance(r.get("uid"), str) or not r["uid"].strip():
             continue
         if identities[r["uid"].strip().casefold()] != 1:
             continue
@@ -32,7 +33,8 @@ def receiver_choices(receivers, inventory, status=None):
                 full = measured.get("free_slots") == 0 or measured.get("paired_count") == 6
             if measured.get("stored_slots_complete"):
                 names = ", ".join(device_label(d) for d in measured.get("stored_slots", [])) or names
-        result.append(dict(r, full=full, label="%s | %s | %s" % (names, r["uid"], summary)))
+        prefix = "Bolt (experimental) | " if bolt else ""
+        result.append(dict(r, full=full, label=prefix + "%s | %s | %s" % (names, r["uid"], summary)))
     return result
 
 def pairing_message(error):

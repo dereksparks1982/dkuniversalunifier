@@ -4,6 +4,8 @@ use std::process::ExitCode;
 mod receiver_status;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod stored_removal;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod bolt_session;
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
@@ -13,10 +15,11 @@ fn main() -> ExitCode {
         Some("usb-presence") => usb_presence(),
         Some("receiver-status") => receiver_status_command(),
         Some("pair") => pair(),
+        Some("pair-bolt") => pair_bolt(),
         Some("unpair") => unpair(),
         Some("unpair-stored") => unpair_stored(),
         None | Some("--help" | "-h") => {
-            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  usb-presence  List Logitech receiver USB nodes without opening them\n  receiver-status  Read original Unifying receiver registers as JSON\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
+            println!("DK Universal Unifier\n  list       List detected pairing-capable receivers as JSON\n  --version  Show version\n  inventory  Read device inventory\n  usb-presence  List Logitech receiver USB nodes without opening them\n  receiver-status  Read original Unifying receiver registers as JSON\n  pair <decimal-pid> <uid> --confirm  Pair a Unifying device; stdin EOF cancels.\n  pair-bolt <decimal-pid> <uid> --experimental --confirm  Experimental Bolt pairing.\n  unpair <decimal-pid> <uid> <slot> <decimal-wpid> <name> --confirm  Remove a verified Unifying slot.");
             ExitCode::SUCCESS
         }
         Some(other) => { eprintln!("Unknown command: {other}"); ExitCode::FAILURE }
@@ -310,3 +313,8 @@ fn unpair_stored() -> ExitCode {
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn unpair_stored() -> ExitCode { eprintln!("Stored removal unavailable"); ExitCode::FAILURE }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn pair_bolt() -> ExitCode { bolt_session::command() }
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn pair_bolt() -> ExitCode { eprintln!("Bolt pairing unavailable"); ExitCode::FAILURE }

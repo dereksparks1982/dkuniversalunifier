@@ -6,6 +6,7 @@ import sys
 import shutil
 import platform
 from health_report import build_health_report
+from bolt_model import passkey_instructions, selection_command
 from presence_monitor import PresenceState, presence_signature
 from pathlib import Path
 import queue
@@ -55,6 +56,7 @@ class Wizard:
         self.proc = None
         self.cancel_requested = False
         self.closing = False
+        self.allow_bolt = tk.BooleanVar(value=False)
         self.receivers = []
         self.selected = None
         self.slot = None
@@ -138,6 +140,7 @@ class Wizard:
         self.page = "welcome"
         self.clear("Welcome", "Connect your wireless USB receiver to your computer. This wizard will help you connect a compatible mouse or keyboard.")
         ttk.Label(self.body, text="Click Next to find your receiver.").pack(anchor="w", pady=10)
+        ttk.Checkbutton(self.body, text="Include experimental Logi Bolt pairing", variable=self.allow_bolt).pack(anchor="w")
         self.controls(back=False)
 
     def back(self):
@@ -187,6 +190,7 @@ class Wizard:
         self.clear("Finding your receiver", "Please leave your USB receiver connected.")
         self.controls(enabled=False, back=False, advanced=False)
         self.busy = True
+        allow_bolt = self.allow_bolt.get()
         def work():
             try:
                 def read(command, timeout):
@@ -204,7 +208,7 @@ class Wizard:
                     status = read("receiver-status", 65)
                 except Exception:
                     status = None
-                self.events.put(("receivers", receiver_choices(receivers, inventory, status)))
+                self.events.put(("receivers", receiver_choices(receivers, inventory, status, allow_bolt)))
             except Exception as e:
                 self.events.put(("read_error", str(e)))
         threading.Thread(target=work, daemon=True).start()
@@ -214,7 +218,7 @@ class Wizard:
         self.page = "select"
         if not self.receivers:
             self.page = "retry"
-            self.clear("No usable Unifying receiver found", "Check that a Logitech Unifying receiver is connected and that this computer allows access to it. Bolt and other protocols are not enabled for pairing in this build.")
+            self.clear("No usable receiver found", "Connect a Logitech Unifying receiver or enable experimental Bolt pairing from Welcome. Check that receiver access is permitted.")
             self.controls("Retry")
             if permission_helper():
                 ttk.Button(self.body, text="Enable Receiver Access...", command=self.enable_access).pack(anchor="w", pady=8)
@@ -247,15 +251,17 @@ class Wizard:
         self.selected = self.receivers[selection[0]]
         if self.selected.get("full"): return
         self.page = "prepare"
-        self.clear("Prepare your device", "Switch the device you want to add OFF. Leave the selected receiver connected. If moving from another receiver, unplug the original receiver first. Keep another working input device available.")
+        bolt = self.selected.get("protocol") == "logitech_bolt"
+        self.clear("Prepare your device", "Experimental Bolt pairing. Keep a working input device available. After discovery starts, put the new device into its pairing mode and select it by name." if bolt else "Switch the device you want to add OFF. Leave the selected receiver connected. If moving from another receiver, unplug the original receiver first. Keep another working input device available.")
         ttk.Label(self.body, text=self.selected["label"], wraplength=540).pack(anchor="w", pady=8)
-        ttk.Label(self.body, text="When ready, click Next. Do not switch the device on until instructed.", wraplength=540).pack(anchor="w", pady=8)
+        ttk.Label(self.body, text="Click Next to begin Bolt discovery." if bolt else "When ready, click Next. Do not switch the device on until instructed.", wraplength=540).pack(anchor="w", pady=8)
         self.controls(advanced=False)
 
     def start_pair(self):
         if self.selected is None: return
         self.page = "pair"
-        self.clear("Connect your device", "Leave the new mouse or keyboard switched off. The wizard will tell you when to switch it on.")
+        bolt = self.selected.get("protocol") == "logitech_bolt"
+        self.clear("Connect your device", "Experimental Bolt discovery. Select your own device only." if bolt else "Leave the new mouse or keyboard switched off. The wizard will tell you when to switch it on.")
         self.deadline = None
         self.status = tk.StringVar(value="Opening the receiver...")
         self.countdown = tk.StringVar(value="")
@@ -265,13 +271,23 @@ class Wizard:
         self.busy = True
         self.cancel_requested = False
         r = self.selected
+        if bolt:
+            self.bolt_ids = []
+            self.bolt_list = tk.Listbox(self.body,height=4,exportselection=False)
+            self.bolt_list.pack(fill="x")
+            self.bolt_select = ttk.Button(self.body,text="Pair selected device",command=self.select_bolt,state="disabled")
+            self.bolt_select.pack(anchor="w",pady=4)
+            self.bolt_list.bind("<<ListboxSelect>>",lambda _: self.bolt_select.configure(state="normal" if self.bolt_list.curselection() and not self.cancel_requested else "disabled"))
         def work():
             paired = None
             error = None
             p = None
             try:
                 # stdin remains open until cancellation, including when the GUI closes.
-                p = subprocess.Popen([engine_path(), "pair", str(r["product_id"]), r["uid"], "--confirm"],
+                args = [engine_path(), "pair-bolt" if bolt else "pair", str(r["product_id"]), r["uid"]]
+                if bolt: args.append("--experimental")
+                args.append("--confirm")
+                p = subprocess.Popen(args,
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, **engine_options())
                 self.events.put(("process", p))
                 # Drain stderr concurrently so a noisy driver cannot block stdout.
@@ -284,6 +300,8 @@ class Wizard:
                     msg = json.loads(line)
                     if msg.get("event") == "searching": self.events.put(("searching", None))
                     elif msg.get("event") == "verifying": self.events.put(("verifying", None))
+                    elif msg.get("event") in ("device_found","selected","passkey","selection_error"):
+                        self.events.put(("bolt_"+msg["event"],msg))
                     elif msg.get("event") == "paired": paired = msg
                     elif msg.get("event") == "error": error = msg.get("message")
                 code = p.wait()
@@ -302,6 +320,18 @@ class Wizard:
                     p.wait()
                 self.events.put(("pair_error", str(e)))
         threading.Thread(target=work, daemon=True).start()
+
+    def select_bolt(self):
+        if self.cancel_requested or self.proc is None or self.proc.stdin is None: return
+        selection = self.bolt_list.curselection()
+        if not selection: return
+        try:
+            self.proc.stdin.write(selection_command(self.bolt_ids,selection[0]))
+            self.proc.stdin.flush()
+            self.bolt_list.configure(state="disabled")
+            self.bolt_select.configure(state="disabled")
+        except (OSError,ValueError):
+            self.cancel_pair()
 
     def cancel_pair(self):
         self.cancel_requested = True
@@ -329,7 +359,9 @@ class Wizard:
         self.page = "test"
         self.clear("Test your device", "The receiver confirmed pairing in slot %d. Move your new mouse or type in the box using your new keyboard. Does it work?" % slot)
         verification = result.get("verification")
-        if verification == "count_verified":
+        if verification == "bolt_event_only":
+            note = "Bolt receiver confirmed pairing. Persistent count verification is not implemented for Bolt yet."
+        elif verification == "count_verified":
             note = "Persistent receiver count increased by one."
         elif verification == "count_unexpected":
             note = "Receiver count did not increase as expected. Check Advanced before adding another device."
@@ -531,8 +563,26 @@ class Wizard:
                     if self.cancel_requested or self.closing: self.cancel_pair()
                 elif event == "searching":
                     if not self.cancel_requested:
-                        self.status.set("Switch your device ON now.")
+                        if self.selected.get("protocol") == "logitech_bolt":
+                            self.status.set("Put your new Bolt device into pairing mode. Select it when discovered.")
+                        else:
+                            self.status.set("Switch your device ON now.")
                         self.deadline = time.monotonic() + 30
+                elif event.startswith("bolt_"):
+                    if self.cancel_requested or self.closing: continue
+                    if event == "bolt_device_found":
+                        if data.get("id") not in self.bolt_ids:
+                            self.bolt_ids.append(data["id"])
+                            self.bolt_list.insert("end",data.get("name") or "Unnamed Bolt device")
+                    elif event == "bolt_selected":
+                        self.deadline = None
+                        self.countdown.set("")
+                        self.status.set("Waiting for authentication on the selected device...")
+                    elif event == "bolt_passkey":
+                        try: self.status.set(passkey_instructions(data))
+                        except ValueError: self.cancel_pair()
+                    elif event == "bolt_selection_error":
+                        self.status.set("Selection was not accepted. Cancel and restart discovery.")
                 elif event == "verifying":
                     self.deadline = None
                     self.countdown.set("")
