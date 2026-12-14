@@ -22,7 +22,7 @@ def receiver_choices(receivers, inventory):
 def pairing_message(error):
     e = error.lower()
     if "permission denied" in e or "os error 13" in e:
-        return "This computer has not granted access to the receiver. On Linux, run sh packaging/linux/enable-receiver-access.sh from the project directory, then reconnect the receiver and retry. Do not run the wizard as root."
+        return "This computer has not granted access to the receiver. On Linux, choose Enable Receiver Access or run the included permission helper, then reconnect the receiver and retry. Do not run the wizard as root."
     if "timed out" in e or "pairing error 0x01" in e:
         return "The receiver did not confirm a new pairing. Switch the device off, disconnect its old receiver if moving it, and retry. Wait for the instruction to switch it on. Check Advanced before repeating a pairing."
     if "pairing error 0x02" in e:

@@ -2,6 +2,8 @@
 """DK Universal Unifier: traditional standalone receiver wizard."""
 import json
 import os
+import sys
+import shutil
 from pathlib import Path
 import queue
 import subprocess
@@ -12,12 +14,31 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 ROOT = Path(__file__).resolve().parent.parent
+FROZEN = getattr(sys, "frozen", False)
+APP_DIR = Path(sys.executable).resolve().parent if FROZEN else ROOT
 EXE = "dkunifier.exe" if os.name == "nt" else "dkunifier"
 def engine_path():
-    for p in (Path(__file__).resolve().parent / EXE, ROOT / "target" / "release" / EXE, ROOT / "target" / "debug" / EXE):
+    candidates = (APP_DIR / EXE,) if FROZEN else (Path(__file__).resolve().parent / EXE, ROOT / "target" / "release" / EXE, ROOT / "target" / "debug" / EXE)
+    for p in candidates:
         if p.is_file():
             return str(p)
-    raise FileNotFoundError("Receiver engine not found. Build dkunifier before launching.")
+    raise FileNotFoundError("Receiver engine not found. Keep the application and its bundled engine together." if FROZEN else "Receiver engine not found. Build dkunifier before launching.")
+
+def engine_options():
+    # Windows GUI must not flash a console every time it reads a receiver.
+    return {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
+def engine_version():
+    p = subprocess.run([engine_path(), "--version"], capture_output=True, text=True, timeout=15, **engine_options())
+    if p.returncode or not p.stdout.strip().startswith("DK Universal Unifier "):
+        raise RuntimeError(p.stderr.strip() or "Receiver engine version unavailable")
+    return p.stdout.strip()
+
+def permission_helper():
+    if sys.platform != "linux":
+        return None
+    p = APP_DIR / "packaging" / "linux" / "enable-receiver-access.sh"
+    return p if p.is_file() else None
 
 class Wizard:
     def __init__(self, root):
@@ -52,6 +73,7 @@ class Wizard:
         footer.pack(fill="x")
         self.advanced_btn = ttk.Button(footer, text="Advanced...", command=self.advanced)
         self.advanced_btn.pack(side="left")
+        ttk.Button(footer, text="About", command=self.about).pack(side="left", padx=4)
         self.cancel_btn = ttk.Button(footer, text="Cancel", command=self.close)
         self.cancel_btn.pack(side="right", padx=3)
         self.next_btn = ttk.Button(footer, text="Next >", command=self.next)
@@ -61,6 +83,34 @@ class Wizard:
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(80, self.poll)
         self.welcome()
+
+    def about(self):
+        if self.busy: return
+        try:
+            version = engine_version()
+        except Exception as e:
+            version = str(e)
+        messagebox.showinfo("About DK Universal Unifier", version + "\nDK Softworks\nStandalone wireless receiver setup\nIndependent of Logitech and Media Window.")
+
+    def enable_access(self):
+        if self.busy: return
+        helper = permission_helper()
+        if helper is None:
+            messagebox.showerror("Receiver access", "Linux permission setup is not included in this copy.")
+            return
+        if not messagebox.askyesno("Enable receiver access", "Open a terminal to install a narrowly scoped receiver access rule? Ubuntu will ask for your administrator password. The wizard itself will remain unprivileged.", default="no"):
+            return
+        # Execute the ordinary-user helper in a terminal, so sudo can authenticate.
+        for name, prefix in (("gnome-terminal", ["--wait", "--"]), ("konsole", ["--nofork", "-e"]), ("xterm", ["-e"])):
+            terminal = shutil.which(name)
+            if not terminal: continue
+            try:
+                subprocess.Popen([terminal, *prefix, "sh", str(helper)])
+                messagebox.showinfo("Receiver access", "Complete the permission setup in the terminal, reconnect your receiver, then click Retry.")
+                return
+            except OSError:
+                continue
+        messagebox.showinfo("Receiver access", "Run this command in your terminal, then reconnect the receiver:\nsh " + repr(str(helper)))
 
     def clear(self, title, text):
         for widget in self.body.winfo_children():
@@ -114,7 +164,7 @@ class Wizard:
         self.busy = True
         def work():
             try:
-                p = subprocess.run([engine_path(), command], capture_output=True, text=True, timeout=timeout)
+                p = subprocess.run([engine_path(), command], capture_output=True, text=True, timeout=timeout, **engine_options())
                 if p.returncode: raise RuntimeError(p.stderr.strip() or "Receiver engine failed.")
                 data = json.loads(p.stdout)
                 if not isinstance(data, list): raise ValueError("Invalid receiver response")
@@ -131,7 +181,7 @@ class Wizard:
         def work():
             try:
                 def read(command, timeout):
-                    p = subprocess.run([engine_path(), command], capture_output=True, text=True, timeout=timeout)
+                    p = subprocess.run([engine_path(), command], capture_output=True, text=True, timeout=timeout, **engine_options())
                     if p.returncode: raise RuntimeError(p.stderr.strip() or "Receiver engine failed.")
                     data = json.loads(p.stdout)
                     if not isinstance(data, list): raise ValueError("Invalid receiver response")
@@ -153,6 +203,8 @@ class Wizard:
             self.page = "retry"
             self.clear("No usable Unifying receiver found", "Check that a Logitech Unifying receiver is connected and that this computer allows access to it. Bolt and other protocols are not enabled for pairing in this build.")
             self.controls("Retry")
+            if permission_helper():
+                ttk.Button(self.body, text="Enable Receiver Access...", command=self.enable_access).pack(anchor="w", pady=8)
             return
         self.clear("Select your receiver", "Select the receiver you wish to use. Only the selected receiver will be opened for pairing.")
         choices = ttk.Frame(self.body)
@@ -200,7 +252,7 @@ class Wizard:
             try:
                 # stdin remains open until cancellation, including when the GUI closes.
                 p = subprocess.Popen([engine_path(), "pair", str(r["product_id"]), r["uid"], "--confirm"],
-                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, **engine_options())
                 self.events.put(("process", p))
                 # Drain stderr concurrently so a noisy driver cannot block stdout.
                 errs = []
@@ -324,7 +376,7 @@ class Wizard:
         def work():
             try:
                 args = [engine_path(), "unpair", str(r["product_id"]), r["unique_id"], str(d["slot"]), str(d["wpid"]), d["codename"], "--confirm"]
-                p = subprocess.run(args, capture_output=True, text=True, timeout=120)
+                p = subprocess.run(args, capture_output=True, text=True, timeout=120, **engine_options())
                 if p.returncode: raise RuntimeError(p.stderr.strip() or "Removal could not be verified. Refresh Advanced before retrying.")
                 self.events.put(("unpaired", name))
             except Exception as e: self.events.put(("unpair_error", str(e)))
@@ -362,6 +414,8 @@ class Wizard:
                         self.page = "retry"
                         self.clear("Unable to complete setup", pairing_message(str(data)))
                         self.controls("Retry")
+                        if permission_helper() and ("permission denied" in str(data).lower() or "os error 13" in str(data).lower()):
+                            ttk.Button(self.body, text="Enable Receiver Access...", command=self.enable_access).pack(anchor="w", pady=8)
         except queue.Empty:
             pass
         if self.deadline is not None and self.page == "pair":
@@ -370,6 +424,12 @@ class Wizard:
         self.root.after(80, self.poll)
 
 if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        # Packaging smoke test; never opens a receiver or modifies hardware.
+        engine_version()
+        interpreter = tk.Tcl()
+        assert interpreter.eval("info patchlevel")
+        sys.exit(0)
     root = tk.Tk()
     Wizard(root)
     root.mainloop()

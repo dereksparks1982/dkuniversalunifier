@@ -6,6 +6,7 @@
 | 0.2.0 | Classic wizard source, Unifying pairing session and read-only inventory; compilation and hardware acceptance pending |
 | 0.2.1 | Receiver/device labels, preparation and countdown, explicit permission helper, guarded unpair implementation; compile and hardware acceptance pending |
 | 0.2.2 | Classic test retry, pair another device, Advanced pairing, battery level fallback, parity checklist |
+| 0.2.3 | Native Windows/Linux portable packaging source, frozen GUI engine lookup, permission setup entry, smoke test; archives not built yet |
 | 0.3 | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing, passkey workflow |
