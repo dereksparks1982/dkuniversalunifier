@@ -27,7 +27,8 @@ class ReceiverTests(unittest.TestCase):
         devices = [{"slot":1,"online":True},{"slot":2,"online":False},{"slot":2}]
         self.assertEqual(slot_summary(0xc52b, devices), "2 reported / 6 max; up to 4 free")
         self.assertEqual(slot_summary(0xc532, [{"slot":s} for s in range(1,7)]), "6 reported / 6 max; full")
-        self.assertIn("capacity unknown", slot_summary(0xc548,devices))
+        self.assertEqual(slot_summary(0xc548,devices), "2 reported / 6 max; up to 4 free")
+        self.assertIn("capacity unknown", slot_summary(0xc549,devices))
     def test_offline_identity_is_not_invented(self):
         detail = device_details({"slot":3,"online":False})
         self.assertIn("Offline / unreachable",detail)

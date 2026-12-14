@@ -15,7 +15,7 @@ def build_health_report(inventory, version, os_name, arch):
         devices = group.get("paired") or []
         vendor, product = r.get("vendor_id",0), r.get("product_id",0)
         lines.append("Group %d | USB %04X:%04X" % (index,vendor,product))
-        if vendor == 0x046d and product in (0xc52b,0xc532):
+        if vendor == 0x046d and product in (0xc52b,0xc532,0xc548):
             measured = r.get("dk_status")
             lines.append("  " + (measured_summary(measured) if measured else slot_summary(product,devices)))
         else:
@@ -35,6 +35,6 @@ def build_health_report(inventory, version, os_name, arch):
                          (slot,kind,"stored record; live status unknown" if d.get("stored_only") else "online" if d.get("online") is True else "offline / unreachable",
                           "%04X" % wpid if type(wpid) is int else "unknown",battery_label({"battery":safe_battery})))
         lines.append("")
-    lines.append("Pairing capacity is an estimate unless all known slots are reported occupied.")
+    lines.append("Reported capacity is model-specific; available slots are estimates unless verified by the receiver.")
     lines.append("Firmware may be read in Advanced; radio signal testing is not included in this report.")
     return "\n".join(lines) + "\n"

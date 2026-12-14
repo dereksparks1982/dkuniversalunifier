@@ -20,6 +20,7 @@
 | 0.3.4 | DK Arsenal discovery contract, native capability manifest, offline fwupd diagnostics importer |
 | 0.3.5 | Correct Windows packaging test host mismatch; retain Unix assembly verification and add Windows archive tests |
 | 0.3.6 | Read-only Bolt stored inventory, capacity and count corroboration before/after pairing |
+| 0.3.7 | Bolt health report and capacity regression alignment |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |
@@ -29,7 +30,7 @@
 | 0.9 | DK Arsenal integration in Media Window, signed standalone packaging, offline runtime |
 | 1.0 | Verified supported hardware/platform matrix, release acceptance |
 
-Only verified combinations may be described as supported. Different radio families cannot be made interoperable by software alone. One main branch; version each build. No automatic updates, accounts, telemetry, or mandatory background services.
+Implement feasible features without requiring physical testing before development. Distinguish implemented, experimental and hardware-verified combinations in documentation; do not claim verification without evidence. Different radio families cannot be made interoperable by software alone. One main branch; version each build. No automatic updates, accounts, telemetry, or mandatory background services.
 
 ## Firmware Centre and CrossLink (approved 2026-12-14)
 
