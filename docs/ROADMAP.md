@@ -23,6 +23,7 @@
 | 0.3.7 | Bolt health report and capacity regression alignment |
 | 0.3.8 | Unifying offline GUI removal, selected receiver pairing, identity reconciliation and regression tests |
 | 0.3.9 | Finish Unifying source feature scope with native icon/metadata; normalize Windows archive permissions across build hosts |
+| 0.4.0 | Linux-first Universal Builder: native Compile launcher, offline vendored source compilation, graphical build and producer package assembly |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |
@@ -56,3 +57,6 @@ Upstream candidates:
 Cross-platform: Linux first for firmware backend evaluation; Windows/macOS native equivalents only after backend and recovery validation. Android/iOS SDKs remain independent and must not imply raw firmware access. No app store requirement, no background services, no automatic updates, no unapproved third-party downloads at runtime.
 
 Status: v0.3.3 adds read-only Firmware Centre presentation and a pinned upstream source reference; actual programming remains unavailable. Firmware version reads already exist in source but are not new hardware-validated functionality. No firmware backend, custom image, conversion, or flash capability added by this roadmap change.
+
+## Universal Builder priority
+Linux first, Windows second, macOS third. Build the portable toolchain and disconnected acceptance before calling it self-contained. Then resume Firmware Centre/CrossLink before remaining protocol expansion. Existing native downloadable packages remain available.

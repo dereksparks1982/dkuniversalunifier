@@ -22,6 +22,7 @@ def run(args, **kwargs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    parser.add_argument('--offline-source-commit', help='Build an exported, vendored source tree without Git or network dependency resolution')
     args = parser.parse_args()
     system = platform.system().lower()
     if system not in ("windows", "linux", "darwin"):
@@ -30,9 +31,20 @@ def main():
     version = (ROOT / "VERSION").read_text().strip()
     if not all(p.isdigit() for p in version.split(".")) or len(version.split(".")) != 3:
         raise RuntimeError("Invalid VERSION")
-    source_commit = run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    if run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True).stdout.strip():
-        raise RuntimeError("Build from a clean committed source tree.")
+    offline = args.offline_source_commit is not None
+    if offline:
+        import re
+        source_commit = args.offline_source_commit
+        if not re.fullmatch(r"[0-9a-f]{40}", source_commit):
+            raise RuntimeError("Invalid exported source commit")
+        if not (ROOT/"Cargo.lock").is_file() or not (ROOT/".cargo/config.toml").is_file() or not (ROOT/"vendor-crates").is_dir():
+            raise RuntimeError("Offline source requires locked, vendored Cargo dependencies")
+        os.environ["CARGO_NET_OFFLINE"]="true"
+    else:
+        source_commit = run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        if run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True).stdout.strip():
+            raise RuntimeError("Build from a clean committed source tree.")
+    cargo_flags = ["--offline", "--locked"] if offline else []
     suffix = ".exe" if system == "windows" else ""
     app = NAME + suffix
     engine = "dkunifier" + suffix
@@ -44,11 +56,11 @@ def main():
     except importlib.metadata.PackageNotFoundError:
         raise RuntimeError("Install packaging/requirements-build.txt in the build environment first.")
     # Build only the DK CLI, never the OpenLogi application or agent.
-    run([cargo, "test", "--workspace"])
+    run([cargo, "test", "--workspace", *cargo_flags])
     run([sys.executable, "-m", "unittest", "discover", "-s", "packaging", "-p", "test_*.py"])
     run([sys.executable, "-m", "unittest", "discover", "-s", "desktop", "-p", "test_*.py"])
     run([sys.executable, "-m", "compileall", "-q", "desktop", "packaging"])
-    run([cargo, "build", "--release", "-p", "dk-unifier-cli"], env={**os.environ, "CARGO_TARGET_DIR": str(ROOT / "target")})
+    run([cargo, "build", "--release", "-p", "dk-unifier-cli", *cargo_flags], env={**os.environ, "CARGO_TARGET_DIR": str(ROOT / "target")})
     engine_src = ROOT / "target" / "release" / engine
     expected = "DK Universal Unifier " + version
     output = run([engine_src, "--version"], capture_output=True, text=True).stdout.strip()

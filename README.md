@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.3.9** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.4.0** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Arsenal within DK Media Window will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -27,13 +27,15 @@ Firmware Centre accepts existing fwupd diagnostic JSON exports without launching
 
 Experimental Bolt status now includes persistent count and stored device records, with conservative post-pair count verification. No new removal path. Hardware validation pending.
 
-Unifying feature scope is implemented in source; Windows tester packaging and physical validation remain outstanding. Native icons and version metadata are generated at build time.
+Unifying feature scope is implemented in source; Windows native test ZIP and the same-version universal v0.3.9 archive have been published; physical validation remains outstanding. Native icons and version metadata are generated at build time.
+
+[DK Universal Builder](docs/UNIVERSAL-BUILDER.md) is the new Linux-first offline source compilation path. The source implementation is present; bundled toolchain production and validation remain pending.
 
 ## Developer entry points
 - `dkunifier capabilities` — versioned, hardware-free Arsenal discovery JSON.
 - `cargo run -p dk-unifier-cli -- usb-presence` — enumerate receiver HID nodes without opening them; local node identities are not included in health exports.
 - `cargo run -p dk-unifier-cli -- receiver-status` — inspect original Unifying receiver registers; no pairing writes.
-- Universal distribution: [build instructions](docs/PACKAGING.md). One archive assembled from same-version native Windows, Linux and macOS stages. No universal archive built yet.
+- Universal distribution: [build instructions](docs/PACKAGING.md). One archive assembled from same-version native Windows, Linux and macOS stages. v0.3.9 universal archive published.
 - On Linux, if access is denied, run `sh packaging/linux/enable-receiver-access.sh` once as your regular user.
 - GUI helper tests: `python3 -m unittest discover -s desktop -p 'test_*.py'`.
 - [Hardware test log](docs/HARDWARE-RESULTS.md).
