@@ -7,6 +7,7 @@ import shutil
 import platform
 from health_report import build_health_report
 from firmware_model import report as firmware_report
+from firmware_workbench_gui import open_workbench
 from fwupd_adapter import read_export, render as render_fwupd
 from bolt_model import passkey_instructions, selection_command
 from presence_monitor import PresenceState, presence_signature
@@ -557,6 +558,7 @@ class Wizard:
             ttk.Button(window, text="Close", command=window.destroy).pack(pady=5)
         ttk.Button(footer, text="Copy report", command=copy).pack(side="left")
         ttk.Button(footer, text="Import fwupd JSON...", command=import_diagnostics).pack(side="left", padx=5)
+        ttk.Button(footer, text="Firmware Workbench...", command=lambda: open_workbench(dialog)).pack(side="left", padx=5)
         ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right")
 
     def health_report(self):

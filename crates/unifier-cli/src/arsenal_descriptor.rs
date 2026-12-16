@@ -15,6 +15,7 @@ pub fn descriptor()->Value {
             "receiver_status":{"command":"receiver-status","available":desktop,"changes_pairings":false},
             "unifying_pairing":{"available":desktop,"requires_confirmation":true},
             "bolt_pairing":{"available":desktop,"experimental":true,"requires_confirmation":true},
+            "firmware_workbench":{"available":desktop,"image_editing":true,"simulated_programming":true,"hardware_writes":false},
             "firmware_programming":{"available":false},
             "crosslink_conversion":{"available":false}
         }

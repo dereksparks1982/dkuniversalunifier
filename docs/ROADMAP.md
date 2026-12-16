@@ -24,6 +24,7 @@
 | 0.3.8 | Unifying offline GUI removal, selected receiver pairing, identity reconciliation and regression tests |
 | 0.3.9 | Finish Unifying source feature scope with native icon/metadata; normalize Windows archive permissions across build hosts |
 | 0.4.0 | Linux-first Universal Builder: native Compile launcher, offline vendored source compilation, graphical build and producer package assembly |
+| 0.4.1 | Firmware Workbench: image editing, backup/export, C compiler adapter, simulated programming and restore |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |
@@ -37,7 +38,7 @@ Implement feasible features without requiring physical testing before developmen
 
 ## Firmware Centre and CrossLink (approved 2026-12-14)
 
-Development order: finish Unifying feature work, then complete Windows native tester packaging before Bolt, Nano, LIGHTSPEED, Dell and additional protocols. Firmware Centre/CrossLink follow protocol work; native packaging continues alongside. Initial target: spare Logitech Unifying C-U0007, actual chipset and bootloader to be confirmed by read-only inspection. Physical tests deferred until USB access is available. Never use the working keyboard/mouse receiver for experimental flashing.
+Development order: finish Unifying feature work, then complete Windows native tester packaging before Bolt, Nano, LIGHTSPEED, Dell and additional protocols. Firmware Centre/CrossLink now prioritized before further protocol expansion; native packaging continues alongside. Initial target: spare Logitech Unifying C-U0007, actual chipset and bootloader to be confirmed by read-only inspection. Physical tests deferred until USB access is available. Never use the working keyboard/mouse receiver for experimental flashing.
 
 | Phase | Acceptance gate |
 | --- | --- |
@@ -59,4 +60,4 @@ Cross-platform: Linux first for firmware backend evaluation; Windows/macOS nativ
 Status: v0.3.3 adds read-only Firmware Centre presentation and a pinned upstream source reference; actual programming remains unavailable. Firmware version reads already exist in source but are not new hardware-validated functionality. No firmware backend, custom image, conversion, or flash capability added by this roadmap change.
 
 ## Universal Builder priority
-Linux first, Windows second, macOS third. Build the portable toolchain and disconnected acceptance before calling it self-contained. Then resume Firmware Centre/CrossLink before remaining protocol expansion. Existing native downloadable packages remain available.
+Linux first, Windows second, macOS third. Build the portable toolchain and disconnected acceptance before calling it self-contained. Firmware Centre/CrossLink work can proceed alongside Builder development. Existing native downloadable packages remain available.
