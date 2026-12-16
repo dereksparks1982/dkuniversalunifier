@@ -1,5 +1,5 @@
 name: Native tester packages
-# v0.4.1: firmware workbench native packaging and full regression tests
+# v0.4.2: USB DFU readback and backup regression coverage
 on:
   workflow_dispatch:
   push:

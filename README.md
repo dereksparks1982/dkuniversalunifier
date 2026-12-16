@@ -1,7 +1,7 @@
 # DK Universal Unifier
 By DK Softworks. A universal, cross-platform wireless receiver manager for pairing, unpairing and configuring mice, keyboards and other wireless peripherals across multiple manufacturers and operating systems.
 
-Version **0.4.1** — classic pairing wizard development build; not a hardware-validated release.
+Version **0.4.2** — classic pairing wizard development build; not a hardware-validated release.
 
 Standalone first; DK Arsenal within DK Media Window will consume the same engine. No vendor application, account, telemetry, forced update or mandatory background service.
 
@@ -32,6 +32,8 @@ Unifying feature scope is implemented in source; Windows native test ZIP and the
 [DK Universal Builder](docs/UNIVERSAL-BUILDER.md) is the new Linux-first offline source compilation path. The source implementation is present; bundled toolchain production and validation remain pending.
 
 Firmware Centre now includes a Firmware Workbench for binary/Intel HEX inspection, byte edits, original-image backups, generic 8051 C compilation with a selected SDCC executable, and simulated flash/restore verification. No actual receiver flashing or CrossLink conversion is implemented yet.
+
+The Firmware Workbench now provides experimental physical USB DFU readback through an explicitly selected local dfu-util executable, two matching uploads, integrity-checked local backup files, BIN export and edited-image comparison. No Logitech-specific readout or actual firmware flashing yet.
 
 ## Developer entry points
 - `dkunifier capabilities` — versioned, hardware-free Arsenal discovery JSON.

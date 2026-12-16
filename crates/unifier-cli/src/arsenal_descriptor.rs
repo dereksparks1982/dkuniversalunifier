@@ -16,6 +16,7 @@ pub fn descriptor()->Value {
             "unifying_pairing":{"available":desktop,"requires_confirmation":true},
             "bolt_pairing":{"available":desktop,"experimental":true,"requires_confirmation":true},
             "firmware_workbench":{"available":desktop,"image_editing":true,"simulated_programming":true,"hardware_writes":false},
+            "firmware_dfu_readback":{"available":desktop,"external_tool_required":true,"experimental":true,"hardware_validated":false},
             "firmware_programming":{"available":false},
             "crosslink_conversion":{"available":false}
         }

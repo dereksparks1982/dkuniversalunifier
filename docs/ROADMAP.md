@@ -25,6 +25,7 @@
 | 0.3.9 | Finish Unifying source feature scope with native icon/metadata; normalize Windows archive permissions across build hosts |
 | 0.4.0 | Linux-first Universal Builder: native Compile launcher, offline vendored source compilation, graphical build and producer package assembly |
 | 0.4.1 | Firmware Workbench: image editing, backup/export, C compiler adapter, simulated programming and restore |
+| 0.4.2 | Experimental standard USB DFU physical readback, verified backup format, image comparison |
 | 0.3.x | Polish classic GUI, accessibility, packaging and cross-platform testing |
 | 0.4 | Battery and supported device settings |
 | 0.5 | Bolt pairing acceptance, persistent inventory verification and guarded removal |

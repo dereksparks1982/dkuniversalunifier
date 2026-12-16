@@ -2,6 +2,8 @@
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
+from dfu_readback_gui import open_dfu
+from dfu_readback import compare_images
 import queue
 import threading
 from firmware_workbench import (load_image,write_new,encode_ihex,read_bounded,
@@ -79,6 +81,15 @@ def open_workbench(parent):
     ttk.Button(simrow,text="Simulate flash",command=simulate).pack(side="left")
     ttk.Button(simrow,text="Simulate restore",command=lambda:simulate(True)).pack(side="left",padx=6)
     ttk.Label(simrow,text="Real receiver flashing: not implemented").pack(side="right")
+    more=ttk.Frame(image_tab);more.pack(fill="x",pady=4)
+    def compare():
+        if state["image"] is None:return
+        total,ranges=compare_images(state["sim"].backup(),state["image"])
+        text="Changed bytes: "+str(total)+"\n"+"\n".join(f"0x{a:08X} - 0x{b:08X}" for a,b in ranges[:32])
+        if len(ranges)>32:text+="\nAdditional changed ranges omitted."
+        messagebox.showinfo("Compare with original",text,parent=win)
+    ttk.Button(more,text="Compare with original",command=compare).pack(side="left")
+    ttk.Button(more,text="Physical USB DFU readback...",command=lambda:open_dfu(win)).pack(side="left",padx=5)
 
     ttk.Label(source_tab,text="Generic 8051 C compiler (SDCC). Not a receiver-specific firmware target.").pack(anchor="w")
     editor=tk.Text(source_tab,wrap="none",font="TkFixedFont",undo=True)
